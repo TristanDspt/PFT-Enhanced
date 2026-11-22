@@ -97,13 +97,14 @@ def get_account_weights(df: pd.DataFrame) -> dict[str, float]:
     savings_ids = [6]
 
     # Appel de la fonction dédiée pour éviter de recalculer le capital
-    capital = get_total_wealth(df)
+    active_df = df.query("pdt_est_actif == True")
+    capital = get_total_wealth(active_df)
 
     if capital > 0:
         # Poids = capital de l'enveloppe / capital total * 100
-        etf_weight = df.query("ptf_id in @etf_ids and pdt_est_actif == True")['capital_actuel'].sum() / capital * 100
-        pee_weight = df.query("ptf_id in @pee_ids and pdt_est_actif == True")['capital_actuel'].sum() / capital * 100
-        savings_weight = df.query("ptf_id in @savings_ids and pdt_est_actif == True")['capital_actuel'].sum() / capital * 100
+        etf_weight = active_df.query("ptf_id in @etf_ids")['capital_actuel'].sum() / capital * 100
+        pee_weight = active_df.query("ptf_id in @pee_ids")['capital_actuel'].sum() / capital * 100
+        savings_weight = active_df.query("ptf_id in @savings_ids")['capital_actuel'].sum() / capital * 100
     else:
         # Sécurité si le patrimoine est vide (DB vide, premier lancement)
         etf_weight = pee_weight = savings_weight = 0
