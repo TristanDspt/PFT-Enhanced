@@ -114,3 +114,89 @@ def test_product_tri_includes_transfert():
     result = st_logic.get_product_tri(df, flows, [2], today=pd.Timestamp("2026-01-01"))
 
     assert result[2] == pytest.approx(10.0, abs=0.01)
+
+
+# ── get_total_wealth ─────────────────────────────────────────────────────────────────────────────
+
+def test_total_wealth_includes_cash_and_inactive(global_df):
+    """Le patrimoine total additionne tous les produits, cash et inactifs compris."""
+    assert st_logic.get_total_wealth(global_df) == pytest.approx(2800.0)
+
+
+# ── get_market_perf ──────────────────────────────────────────────────────────────────────────────
+
+def test_market_perf_excludes_cash_and_counts_employer_match():
+    """Le cash est exclu du calcul ; l'abondement entre dans la base :
+    140 € de profit sur 1400 € investis (900 + 400 + 100 d'abondement) = 10 %."""
+    df = pd.DataFrame({
+        "pdt_cash":        [False, False, True],
+        "profit_euro":     [100, 40, 999],
+        "capital_investi": [900, 400, 5000],
+        "abondement_recu": [0, 100, 0]
+    })
+
+    result = st_logic.get_market_perf(df)
+
+    assert result["euro"] == pytest.approx(140.0)
+    assert result["pct"] == pytest.approx(10.0)
+
+
+def test_market_perf_zero_invested_gives_zero_pct():
+    """Sans capital investi, le pourcentage est 0 (pas de division par zéro), le profit en € est conservé."""
+    df = pd.DataFrame({
+        "pdt_cash":        [False],
+        "profit_euro":     [50],
+        "capital_investi": [0],
+        "abondement_recu": [0]
+    })
+
+    result = st_logic.get_market_perf(df)
+
+    assert result["euro"] == pytest.approx(50)
+    assert result["pct"] == 0
+
+
+# ── get_account_weights ──────────────────────────────────────────────────────────────────────────
+
+def test_account_weights_nominal_split():
+    """Chaque catégorie pèse sa part du patrimoine : 500 / 300 / 200 sur 1000 = 50 / 30 / 20 %."""
+    df = pd.DataFrame({
+        "ptf_id":         [1, 3, 6],
+        "pdt_est_actif":  [True, True, True],
+        "capital_actuel": [500.0, 300.0, 200.0],
+    })
+
+    result = st_logic.get_account_weights(df)
+
+    assert result["etf"] == pytest.approx(50.0)
+    assert result["pee"] == pytest.approx(30.0)
+    assert result["savings"] == pytest.approx(20.0)
+
+
+def test_account_weights_ignores_inactive_products():
+    """Un produit inactif n'entre ni dans le poids de son enveloppe ni dans le total :
+    500 € actifs sur 500 € de patrimoine actif = 100 %."""
+    df = pd.DataFrame({
+        "ptf_id":         [1, 1],
+        "pdt_est_actif":  [True, False],
+        "capital_actuel": [500.0, 500.0],
+    })
+
+    result = st_logic.get_account_weights(df)
+
+    assert result["etf"] == pytest.approx(100.0)
+
+
+def test_account_weights_empty_wealth_gives_zero():
+    """Patrimoine vide : les trois poids valent 0, sans division par zéro."""
+    df = pd.DataFrame({
+        "ptf_id":         [1, 3, 6],
+        "pdt_est_actif":  [True, True, True],
+        "capital_actuel": [0, 0, 0],
+    })
+
+    result = st_logic.get_account_weights(df)
+
+    assert result["etf"] == 0
+    assert result["pee"] == 0
+    assert result["savings"] == 0
