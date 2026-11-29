@@ -202,6 +202,7 @@
 - [ ] **Graph dashboards** : premier mois sans data `NaN sur diff`
 - [ ] **Graph perf mensuelle** : mois civils (mois en cours partiel) ≠ fenêtre des KPI → aligner ou légender
 - [ ] **Cosmétique** : en-têtes qui parlent encore de `Home.py` (`KPIs.py`, `st_charts.py`), docstring de `config.py` (`database.py` → `db_engine.py`)
+- [ ] `get_etf_period_perf` (et `get_portfolio_period_perf`, `get_period_invested`, `get_product_period_perf`) : en mode « Début Mois », IndexError si l'historique ne contient aucune donnée avant le 1er du mois (portefeuille démarré ce mois-ci). Sans effet sur les données réelles (historique depuis 2022).
 
 ---
 

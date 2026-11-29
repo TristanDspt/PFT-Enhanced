@@ -209,6 +209,8 @@ def get_etf_period_perf(
 
     ⚠️ Si snap_start['jour'] > start_date, cela signifie que la période demandée
     remonte avant le premier mouvement — on traite alors comme "Max" (profit total).
+    ⚠️ Limite connue : en mode "Début Mois", IndexError si l'historique ne contient
+    aucune donnée avant le 1er du mois (voir roadmap.md, bugs mineurs).
 
     Args:
         history_df (DataFrame): view_historique_portefeuille (complet, non filtré)
