@@ -191,6 +191,7 @@ def get_period_df(history_df: pd.DataFrame, start_date: pd.Timestamp) -> pd.Data
         DataFrame: history_df filtré >= start_date
     """
     # Conversion sécurisée en datetime (au cas où l'import SQL ne l'a pas fait)
+    history_df = history_df.copy()
     history_df['jour'] = pd.to_datetime(history_df['jour'])
     period_df = history_df[history_df['jour'] >= start_date]
     return period_df
