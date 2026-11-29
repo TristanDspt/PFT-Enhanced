@@ -59,8 +59,8 @@
 - [ ] Test d'installation depuis un venv vierge en suivant le README — C4, C17 · #8
 
 **1.4 Tests & CI**
-- [ ] 🎓 Bases de pytest — #9
-- [ ] Premiers tests sur `st_logic.py` (fonctions pures, sans BDD) — C17 · #9
+- [x] 🎓 Bases de pytest — #9
+- [x] Premiers tests sur `st_logic.py` (fonctions pures, sans BDD) — C17 · #9
 - [ ] 🎓 Principes CI/CD + bases de GitHub Actions (Quickstart) — à bosser en autonomie, vu en cours plus tard — #10
 - [ ] CI minimale : lint (ruff) + pytest sur push/PR — C18 · #10
 - [ ] Doc de la chaîne CI — C18 · #10
@@ -70,7 +70,7 @@
 - [x] Board GitHub Projects : backlog, kanban, milestones = phases — C16 · #11
 - [x] 🎓 Bases de l'agile : Scrum (sprints, rituels, rôles) vs Kanban — #11
 - [x] Sprints de 2 semaines lancés (sprint 1 : 2 → 15 nov) — C16 · #11
-- [ ] Rétro de 10 min notée dans une issue à chaque fin de sprint (en continu) — C16
+- [x] Rétros en place (une issue rétro par fin de sprint) — C16
 - [ ] Cahier des charges minimal : contexte, acteurs, objectifs, contraintes (budget 0 €, local), planning — E1, C14 · #12
 - [x] Veille : fichier `docs/veille.md`, une fiche par techno découverte (techno, source + fiabilité, description rapide), alimenté au fil du projet — C6 · #13
 - [x] Doc d'installation PostgreSQL + script de création du schéma — C4 · #2
