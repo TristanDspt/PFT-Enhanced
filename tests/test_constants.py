@@ -1,11 +1,13 @@
 # tests/test_constants.py
 
 import re
+from pathlib import Path
 
 import pytest
 
-from core.config import PROJECT_ROOT
 from core.constants import MovementType
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_movement_type_matches_sql_check():
