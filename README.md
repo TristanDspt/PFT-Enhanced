@@ -77,6 +77,13 @@ Ces scripts **écrivent dans la base ciblée par `ENVIRONMENT`**. Vérifier l'en
 
 ---
 
+## 🧪 Tests
+
+Tests unitaires sur la logique de calcul, sans base de données : `pip install pytest`, puis `pytest` à la racine
+du projet (`-v` pour le détail). Voir `ARCHITECTURE.md` pour ce qui est couvert.
+
+---
+
 ## 📚 Documentation
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) : structure des fichiers, fonctions, vues SQL, conventions.

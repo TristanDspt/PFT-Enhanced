@@ -104,7 +104,7 @@ La logique est **strictement séparée** de l'affichage :
 ├── data/                      ← raw/ et processed/ (contenu ignoré par git)
 ├── models/                    ← (réservé, contenu ignoré par git)
 ├── logs/                      ← Journaux des scripts (contenu ignoré par git)
-├── tests/                     ← (réservé)
+├── tests/                     ← tests unitaires (pytest)
 ├── docker/                    ← (réservé)
 ├── .github/workflows/         ← (réservé : CI)
 ├── docs/images/               ← Assets visuels
@@ -308,6 +308,38 @@ contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df,
 # 7. Affichage : st.metric, donuts (charts.make_donuts), graphique (charts.make_global_chart)
 #    Le graphique est masqué si la période est trop courte ("1 Mois", "15 Jours", "Début Mois")
 ```
+
+---
+
+## Tests
+
+Tests unitaires avec **pytest**, sur la logique de calcul uniquement : fonctions pures, DataFrames construits à la main,
+**sans base de données ni donnée réelle**.
+
+**Lancer** : `pip install pytest`, puis `pytest` à la racine (`-v` pour le détail). Configuration dans `pyproject.toml`
+(`pythonpath`, `testpaths`).
+
+### Fichiers
+
+| Fichier | Rôle |
+| :--- | :--- |
+| `tests/test_st_logic.py` | Fonctions de `st_logic.py` : capital net, TRI (portefeuille et produit), performance des marchés, patrimoine total, poids par enveloppe, dates de période |
+| `tests/test_constants.py` | Synchronisation entre `MovementType` (`core/constants.py`) et la contrainte `ck_movement_type` du schéma SQL |
+| `tests/conftest.py` | Fixtures partagées entre fichiers (`flows_df`) |
+
+### Principes
+
+- **Un test par règle de gestion ou cas limite**, pas par fonction : filtres (cash, inactifs, types de mouvement), garde-fous (division par zéro, patrimoine vide), cas spéciaux du slider.
+- **Déterminisme** : les fonctions qui dépendent de la date du jour acceptent un paramètre optionnel `today` (défaut : maintenant), que les tests fixent.
+- **Données fictives** : chiffres simples, calculables de tête, aucune donnée personnelle.
+- **Données locales au test** quand elles portent le scénario (chiffres visibles à côté de l'attendu) ; fixture partagée seulement pour les jeux de données réutilisés (`global_df`, `flows_df`).
+- **Nommage** : `test_<fonction>_<comportement attendu>`, avec une docstring qui donne le scénario et le résultat.
+- Un test qui doit protéger un bug se vérifie en le cassant volontairement (il doit passer au rouge).
+
+### Limites connues (non couvertes)
+
+- `RETRAIT` n'entre dans aucun calcul de TRI : valide tant qu'aucun retrait n'est fait sur l'enveloppe.
+- Mode « Début Mois » des fonctions de performance sur historique vide : voir `roadmap.md`, bugs mineurs.
 
 ---
 
