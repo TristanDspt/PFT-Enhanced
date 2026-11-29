@@ -200,3 +200,44 @@ def test_account_weights_empty_wealth_gives_zero():
     assert result["etf"] == 0
     assert result["pee"] == 0
     assert result["savings"] == 0
+
+
+# ── get_start_date ───────────────────────────────────────────────────────────────────────────
+
+def test_start_date_goes_back_n_months():
+    """3 Mois depuis le 15 mars 2026 à 14h30 : début le 15 décembre 2025, à minuit."""
+    result = st_logic.get_start_date("3 Mois", today=pd.Timestamp("2026-03-15 14:30"))
+    assert result == pd.Timestamp("2025-12-15")
+
+
+def test_start_date_beginning_of_month():
+    """'Début Mois' en milieu de mois renvoie le 1er du mois, à minuit."""
+    result = st_logic.get_start_date("Début Mois", today=pd.Timestamp("2026-03-15 14:30"))
+    assert result == pd.Timestamp("2026-03-01")
+
+
+def test_start_date_first_of_month_stays_same_day():
+    """Le 1er du mois, 'Début Mois' renvoie ce même jour à minuit (pas le mois précédent)."""
+    result = st_logic.get_start_date("Début Mois", today=pd.Timestamp("2026-03-01 14:30"))
+    assert result == pd.Timestamp("2026-03-01")
+
+
+def test_start_date_15_days_goes_back_15_days():
+    """'15 Jours' recule de 15 jours (pas du début du mois), à minuit."""
+    result = st_logic.get_start_date("15 Jours", today=pd.Timestamp("2026-04-10 14:30"))
+    assert result == pd.Timestamp("2026-03-26")
+
+
+# ── get_period_df ─────────────────────────────────────────────────────────────────────────────
+
+def test_period_df_keeps_rows_from_start_date():
+    """Seules les lignes dont 'jour' est >= start_date sont gardées (la date exacte incluse)."""
+    history_df = pd.DataFrame({
+        "jour": ["2026-03-01", "2026-03-05", "2026-03-10"],
+        "capital_actuel": [100.0, 200.0, 300.0],
+    })
+    start_date = pd.Timestamp("2026-03-05")
+    result = st_logic.get_period_df(history_df, start_date)
+
+    assert len(result) == 2
+    assert result["capital_actuel"].tolist() == [200.0, 300.0]
