@@ -142,7 +142,7 @@ def get_months_count(period: str) -> int:
     return months_count
 
 
-def get_start_date(period: str) -> pd.Timestamp:
+def get_start_date(period: str, today: pd.Timestamp | None = None) -> pd.Timestamp:
     """
     Calcule la date de début de la période sélectionnée via le slider.
     Cas "Début Mois" : retourne le 1er du mois en cours.
@@ -153,19 +153,22 @@ def get_start_date(period: str) -> pd.Timestamp:
 
     Args:
         period (str): valeur du slider
+        today (pd.Timestamp): date considérée comme "aujourd'hui" (défaut : maintenant)
 
     Returns:
         pd.Timestamp: date de début de la période (minuit)
     """
+    today = today if today is not None else pd.Timestamp.today()
+
     months_count = get_months_count(period)
-    current_month_start = pd.Timestamp.now().replace(day=1).normalize()
+    current_month_start = today.replace(day=1).normalize()
 
     if months_count > 0:
         # Cas normal : on recule de months_count à partir d'aujourd'hui
-        start_date = pd.Timestamp.now() - pd.DateOffset(months=months_count)
-        # Cas "15 jours" : on recule de 15j à partir d'aujourd'hui
+        start_date = today - pd.DateOffset(months=months_count)
     elif period == "15 Jours":
-        start_date = pd.Timestamp.now() - pd.DateOffset(days=15)
+        # Cas "15 jours" : on recule de 15j à partir d'aujourd'hui
+        start_date = today - pd.DateOffset(days=15)
     else:
         # Cas "Début Mois" : on repart du 1er du mois en cours
         start_date = current_month_start
