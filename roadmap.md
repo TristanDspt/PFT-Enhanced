@@ -203,6 +203,7 @@
 - [ ] **Graph perf mensuelle** : mois civils (mois en cours partiel) ≠ fenêtre des KPI → aligner ou légender
 - [ ] **Cosmétique** : en-têtes qui parlent encore de `Home.py` (`KPIs.py`, `st_charts.py`), docstring de `config.py` (`database.py` → `db_engine.py`)
 - [ ] `get_etf_period_perf` (et `get_portfolio_period_perf`, `get_period_invested`, `get_product_period_perf`) : en mode « Début Mois », IndexError si l'historique ne contient aucune donnée avant le 1er du mois (portefeuille démarré ce mois-ci). Sans effet sur les données réelles (historique depuis 2022).
+- [ ] **TRI et `RETRAIT`** : `PORTFOLIO_TRI_TYPES` et `PRODUCT_TRI_TYPES` n'incluent pas `RETRAIT`. TRI faux dès qu'un retrait est fait sur un PEA/CTO/PEE (y compris à la clôture de l'enveloppe : capital à 0, TRI à -100 %). Sans effet tant qu'aucun retrait n'a lieu (placement long terme).
 
 ---
 
