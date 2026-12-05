@@ -59,7 +59,7 @@ mlruns/
 
 # --- LANCEURS LOCAUX ---
 # Chemins propres au PC perso
-run/
+scripts/
 launch.bat
 
 # --- IDE & SYSTÈME ---
