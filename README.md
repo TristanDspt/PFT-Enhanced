@@ -1,5 +1,7 @@
 # 🏛️ Personal Finance Tracker
 
+![CI](https://github.com/TristanDspt/PFT-Enhanced/actions/workflows/ci.yml/badge.svg?branch=main)
+
 ![Python](https://img.shields.io/badge/Python-3.14-blue)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.x-red)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-green)
@@ -79,7 +81,7 @@ Ces scripts **écrivent dans la base ciblée par `ENVIRONMENT`**. Vérifier l'en
 
 ## 🧪 Tests
 
-Tests unitaires sur la logique de calcul, sans base de données : `pip install pytest`, puis `pytest` à la racine
+Tests unitaires sur la logique de calcul, sans base de données : `pip install -r requirements-dev.txt`, puis `pytest` à la racine
 du projet (`-v` pour le détail). Voir `ARCHITECTURE.md` pour ce qui est couvert.
 
 ---
@@ -88,6 +90,7 @@ du projet (`-v` pour le détail). Voir `ARCHITECTURE.md` pour ce qui est couvert
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) : structure des fichiers, fonctions, vues SQL, conventions.
 - [`docs/merise/mcd.md`](docs/merise/mcd.md) : modèle conceptuel de données (Merise) du schéma v2.
+- [`docs/ci.md`](docs/ci.md) : chaîne d'intégration continue (GitHub Actions).
 - [`docs/veille.md`](docs/veille.md) : veille technologique et choix d'outils.
 
 ---

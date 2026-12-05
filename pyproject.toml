@@ -1,6 +1,5 @@
 # pyproject.toml
 
-# Configuration de ruff (linter) pour PFT.
 # Usage : `ruff check .` (diagnostic) puis `ruff check . --fix` (corrections sûres uniquement).
 [tool.ruff]
 line-length = 120
