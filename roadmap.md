@@ -61,9 +61,9 @@
 **1.4 Tests & CI**
 - [x] 🎓 Bases de pytest — #9
 - [x] Premiers tests sur `st_logic.py` (fonctions pures, sans BDD) — C17 · #9
-- [ ] 🎓 Principes CI/CD + bases de GitHub Actions (Quickstart) — à bosser en autonomie, vu en cours plus tard — #10
-- [ ] CI minimale : lint (ruff) + pytest sur push/PR — C18 · #10
-- [ ] Doc de la chaîne CI — C18 · #10
+- [x] 🎓 Principes CI/CD + bases de GitHub Actions (Quickstart) — à bosser en autonomie, vu en cours plus tard — #10
+- [x] CI minimale : lint (ruff) + pytest sur push/PR — C18 · #10
+- [x] Doc de la chaîne CI — C18 · #10
 
 **1.5 Pilotage (à lancer dès maintenant, évalué "tout au long du projet")**
 - [x] 🎓 Prise en main de GitHub Projects (issues, board, milestones) — #11
