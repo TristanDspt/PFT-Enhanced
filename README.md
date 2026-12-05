@@ -1,6 +1,6 @@
 # 🏛️ Personal Finance Tracker
 
-![CI](https://github.com/TristanDspt/PFT-Enhanced/actions/workflows/ci.yml/badge.svg?branch=main)
+![CI](https://github.com/TristanDspt/PFT-Enhanced/actions/workflows/ci.yaml/badge.svg?branch=main)
 
 ![Python](https://img.shields.io/badge/Python-3.14-blue)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.x-red)
