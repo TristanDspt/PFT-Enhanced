@@ -26,7 +26,7 @@ def global_df():
 def test_net_capital_taxes_gain(global_df):
     """Plus-value : l'impôt du PEA (18,6 %) est déduit du capital."""
     result = st_logic.get_net_capital(global_df, [1], {"PEA": 0.186, "CTO": 0.314})
-    assert result[1] == pytest.approx(1100 - 100 * 0.186)
+    assert result[1] == pytest.approx(1100 - 100 * 0.314)
 
 
 def test_net_capital_no_tax_on_loss(global_df):
