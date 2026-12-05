@@ -40,3 +40,9 @@
 - **Source** : [Mocodo — site officiel et documentation](https://www.mocodo.net/) — ★★★
 - **Description** : outil open source de modélisation Merise : on décrit les entités, les associations et les cardinalités dans un texte simple, Mocodo dessine le MCD au formalisme Merise et peut en dériver le MLD et le SQL.
 - **Alternatives** : Looping, JMerise — écartées : modélisation à la souris dans un fichier binaire, illisible dans un diff Git et lent à modifier. Avec Mocodo, le MCD est du texte versionné avec le reste du projet : chaque changement de modèle se lit ligne par ligne dans l'historique Git. Limite assumée : le MPD reste écrit à la main (`db/schema/create_schema_v2.sql`), car Mocodo ne génère pas les contraintes CHECK, les index ni les commentaires.
+
+## GitHub Actions — décembre 2026
+- **Choix / usage dans PFT** : chaîne d'intégration continue (#10) : à chaque push et pull request sur `main`, lint (`ruff check`) puis tests (`pytest`). Réutilisable plus tard pour la livraison continue (phase 5).
+- **Source** : [Documentation officielle GitHub Actions](https://docs.github.com/en/actions) — ★★★ ; découverte initiale en cours (survol), approfondie avec la doc
+- **Description** : service d'automatisation intégré à GitHub : des workflows décrits en YAML dans `.github/workflows/` se déclenchent sur des événements (push, PR...) et s'exécutent sur des runners hébergés par GitHub.
+- **Alternatives** : GitLab CI, Jenkins — non étudiées : le repo est déjà sur GitHub, donc GitHub Actions est natif (aucun serveur ni compte supplémentaire), gratuit sur repo public et adapté à la stack Python (ruff + pytest).
