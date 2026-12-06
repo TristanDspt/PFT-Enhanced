@@ -51,7 +51,7 @@ Point de départ : le schéma v1 (`db/schema/create_schema_v1.sql`, 4 tables). L
 | `movement_id` | Identifiant mouvement | N | — | MOVEMENT | Identifiant |
 | `movement_date` | Date du mouvement | D | — | MOVEMENT | |
 | `movement_type` | Type de mouvement | AN | 20 | MOVEMENT | Domaine : voir RG6 |
-| `quantity` | Quantité (parts ou montant cash) | N | 15,6 | MOVEMENT | ≠ 0 (RG9) — ex-`mvt_nb_parts` |
+| `quantity` | Quantité (parts ou montant cash) | N | 18,8 | MOVEMENT | ≠ 0 (RG9) — 8 décimales : plus petite unité du bitcoin (satoshi, 10⁻⁸ BTC) — ex-`mvt_nb_parts` |
 | `unit_price` | Prix unitaire | N | 12,6 | MOVEMENT | Ex-`mvt_prix` (était en 8,4 : trop juste) |
 | `fees` | Frais | N | 8,2 | MOVEMENT | ≥ 0, défaut 0 |
 
@@ -119,6 +119,7 @@ Aucune donnée propre à l'établissement n'est utilisée par l'app. En faire un
 - Nouvelle entité APP_USER (authentification et rôles), indépendante du patrimoine.
 - `ptf_type_enveloppe` (texte libre) devient `wrapper_type` avec un domaine de valeurs contrôlé.
 - `mvt_prix` passe de `DECIMAL(8,4)` à `NUMERIC(12,6)`, comme le prix des cotations.
+- `mvt_nb_parts` passe de `NUMERIC(15,6)` à `NUMERIC(18,8)` (fractions de crypto-actifs, "satoshi").
 - Contrainte en double `UNIQUE (pdt_id, cot_date)` supprimée : une seule `UNIQUE (asset_id, quote_date)` subsiste.
 - Unicités : une ligne par couple (portefeuille, actif) ; ticker unique s'il est renseigné. L'ancienne `UNIQUE (banque, type d'enveloppe)` disparaît : rien n'empêche deux PEE chez deux employeurs.
 
@@ -126,7 +127,7 @@ Aucune donnée propre à l'établissement n'est utilisée par l'app. En faire un
 
 ## 6. Aperçu (non Merise)
 
-Diagramme de prévisualisation, rendu automatiquement par GitHub. La notation est entité-relation (pattes de corbeau), **pas** le formalisme Merise : le MCD officiel est celui de Mocodo (MCD.mcd, rendu dans MCD.svg) `docs/merise`.
+Diagramme de prévisualisation, rendu automatiquement par GitHub. La notation est entité-relation (pattes de corbeau), **pas** le formalisme Merise. Le MCD officiel est fait avec Mocodo (source `MCD.mcd`, rendu `MCD.svg`, dans `docs/merise/`).
 
 ```mermaid
 erDiagram

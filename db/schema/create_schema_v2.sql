@@ -1,6 +1,6 @@
 -- ==========================================================
 --   MPD — PFT v2 : création du schéma (PostgreSQL 18)
---   À exécuter sur une base VIDE. Modèle : docs/merise/MCD.md
+--   À exécuter sur une base VIDE. Modèle : docs/merise/mcd.md
 -- ==========================================================
 
 BEGIN;
@@ -85,7 +85,7 @@ CREATE TABLE movement (
     holding_id     INTEGER       NOT NULL,
     movement_date  DATE          NOT NULL,
     movement_type  VARCHAR(20)   NOT NULL,
-    quantity       NUMERIC(15,6) NOT NULL,
+    quantity       NUMERIC(18,8) NOT NULL,
     unit_price     NUMERIC(12,6) NOT NULL,
     fees           NUMERIC(8,2)  NOT NULL DEFAULT 0,
     CONSTRAINT pk_movement PRIMARY KEY (movement_id),
@@ -120,7 +120,7 @@ COMMENT ON TABLE app_user  IS 'Comptes d''accès à l''app et aux API (rôles ad
 COMMENT ON TABLE portfolio IS 'Enveloppes financières. Le taux d''imposition par wrapper_type est dans settings/config.yaml.';
 COMMENT ON TABLE asset     IS 'Actifs (ETF, actions, fonds, cash, livrets), uniques quel que soit le portefeuille.';
 COMMENT ON TABLE quote     IS 'Historique des prix par actif, une cotation par jour au plus.';
-COMMENT ON TABLE holding   IS 'Ligne de détention : un actif dans un portefeuille. Remplace pdt_id dans les vues.';
+COMMENT ON TABLE holding   IS 'Ligne de détention : un actif dans un portefeuille. Clé de rattachement des mouvements et des vues.';
 COMMENT ON TABLE movement  IS 'Flux. Un achat ETF = ACHAT sur le titre + RETRAIT_MIROIR sur la ligne cash.';
 
 COMMIT;
