@@ -46,3 +46,9 @@
 - **Source** : [Documentation officielle GitHub Actions](https://docs.github.com/en/actions) — ★★★ ; découverte initiale en cours (survol), approfondie avec la doc
 - **Description** : service d'automatisation intégré à GitHub : des workflows décrits en YAML dans `.github/workflows/` se déclenchent sur des événements (push, PR...) et s'exécutent sur des runners hébergés par GitHub.
 - **Alternatives** : GitLab CI, Jenkins — non étudiées : le repo est déjà sur GitHub, donc GitHub Actions est natif (aucun serveur ni compte supplémentaire), gratuit sur repo public et adapté à la stack Python (ruff + pytest).
+
+## argon2-cffi (hash des mots de passe) — décembre 2026
+- **Choix / usage dans PFT** : hash des mots de passe de la table `app_user` (colonne `password_hash`), d'abord dans le seed de démo (#6), puis pour l'authentification de l'API données (#32).
+- **Source** : [OWASP — Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) — ★★ (référence de sécurité, pas une doc d'outil) ; [Documentation argon2-cffi](https://argon2-cffi.readthedocs.io/en/stable/) — ★★★
+- **Description** : bibliothèque Python pour Argon2, algorithme de hash de mots de passe volontairement lent et gourmand en mémoire, ce qui rend coûteuses les attaques par essais répétés. `PasswordHasher().hash(mot_de_passe)` produit l'empreinte à stocker en base ; `.verify(empreinte, mot_de_passe)` la vérifie sans jamais déchiffrer quoi que ce soit.
+- **Alternatives** : bcrypt — écarté : l'OWASP recommande Argon2id en premier choix (configuration minimale : 19 Mio de mémoire, 2 itérations, parallélisme 1) et ne conserve bcrypt que pour les systèmes anciens où Argon2 n'est pas disponible. Choix cohérent avec l'exigence OWASP API Security Top 10 du roadmap (#32).
