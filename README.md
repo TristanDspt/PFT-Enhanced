@@ -43,15 +43,15 @@ L'outil centralise des actifs variés (ETF, Actions, PEE, Livrets) et automatise
 4. Copier `.env.example` en `.env`, puis renseigner le bloc `DEMO` :
    - `ENVIRONMENT=DEMO`
    - `HOST_DEMO`, `USER_DEMO`, `PASSWORD_DEMO`, `PORT_DEMO` : paramètres de ton serveur PostgreSQL
-   - `DB_NAME_DEMO=pft_demo` : le nom de la base créée à l'étape suivante
+   - `DB_NAME_DEMO=PFT_demo` : le nom de la base créée à l'étape suivante
 5. Créer la base, charger le schéma puis les vues (dans cet ordre) :
-   - `psql -U postgres -c "CREATE DATABASE pft_demo;"`
-   - `psql -U postgres -d pft_demo -f db/schema/create_schema_v1.sql`
-   - `psql -U postgres -d pft_demo -f db/views/vues.sql`
-   - `psql -U postgres -d pft_demo -f db/views/vue_globale.sql`
-   - `psql -U postgres -d pft_demo -f db/views/vue_apport.sql`
-   - `psql -U postgres -d pft_demo -f db/views/vue_historique.sql`
-   - `psql -U postgres -d pft_demo -f db/views/vue_historique_pdt.sql`
+   - `psql -U postgres -c "CREATE DATABASE PFT_demo;"`
+   - `psql -U postgres -d PFT_demo -f db/schema/create_schema_v1.sql`
+   - `psql -U postgres -d PFT_demo -f db/views/vues.sql`
+   - `psql -U postgres -d PFT_demo -f db/views/vue_globale.sql`
+   - `psql -U postgres -d PFT_demo -f db/views/vue_apport.sql`
+   - `psql -U postgres -d PFT_demo -f db/views/vue_historique.sql`
+   - `psql -U postgres -d PFT_demo -f db/views/vue_historique_pdt.sql`
 6. Lancer l'application : `python -m streamlit run app/main.py`
 
 L'application cible la base `DEMO` par défaut. La variable `ENVIRONMENT` du `.env` permet de basculer vers une autre base (voir `ARCHITECTURE.md`).
