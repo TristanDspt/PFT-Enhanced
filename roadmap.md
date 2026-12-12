@@ -52,9 +52,9 @@
 - [ ] Adaptation des vues SQL et du code au schéma v2 — C4, C17 · #18
 
 **1.3 Données de démo**
-- [ ] 🎓 Principe d'un script de seed (génération de données fictives réalistes) — #6
-- [ ] Script de seed : positions et mouvements fictifs, cotations réelles — C4, C17 · #6
-- [ ] Bloc DEMO du `.env` rempli : l'app démarre en `ENVIRONMENT=DEMO` (prérequis README + CI) — #7
+- [x] 🎓 Principe d'un script de seed (génération de données fictives réalistes) — #6
+- [x] Script de seed : positions et mouvements fictifs, cotations réelles — C4, C17 · #6
+- [x] Bloc DEMO du `.env` rempli : l'app démarre en `ENVIRONMENT=DEMO` (prérequis README + CI) — #7
 - [ ] Fichiers bancaires fictifs + `bank.yaml` démo pour montrer l'import PEE — #7
 - [ ] Test d'installation depuis un venv vierge en suivant le README — C4, C17 · #8
 

@@ -43,30 +43,38 @@ L'outil centralise des actifs variés (ETF, Actions, PEE, Livrets) et automatise
 4. Copier `.env.example` en `.env`, puis renseigner le bloc `DEMO` :
    - `ENVIRONMENT=DEMO`
    - `HOST_DEMO`, `USER_DEMO`, `PASSWORD_DEMO`, `PORT_DEMO` : paramètres de ton serveur PostgreSQL
-   - `DB_NAME_DEMO=PFT_demo` : le nom de la base créée à l'étape suivante
+   - `DB_NAME_DEMO=pft_demo` : le nom de la base créée à l'étape suivante
 5. Créer la base, charger le schéma puis les vues (dans cet ordre) :
-   - `psql -U postgres -c "CREATE DATABASE PFT_demo;"`
-   - `psql -U postgres -d PFT_demo -f db/schema/create_schema_v1.sql`
-   - `psql -U postgres -d PFT_demo -f db/views/vues.sql`
-   - `psql -U postgres -d PFT_demo -f db/views/vue_globale.sql`
-   - `psql -U postgres -d PFT_demo -f db/views/vue_apport.sql`
-   - `psql -U postgres -d PFT_demo -f db/views/vue_historique.sql`
-   - `psql -U postgres -d PFT_demo -f db/views/vue_historique_pdt.sql`
+   - `psql -U postgres -c "CREATE DATABASE pft_demo;"`
+   - `psql -U postgres -d pft_demo -f db/schema/create_schema_v1.sql`
+   - `psql -U postgres -d pft_demo -f db/views/vues.sql`
+   - `psql -U postgres -d pft_demo -f db/views/vue_globale.sql`
+   - `psql -U postgres -d pft_demo -f db/views/vue_apport.sql`
+   - `psql -U postgres -d pft_demo -f db/views/vue_historique.sql`
+   - `psql -U postgres -d pft_demo -f db/views/vue_historique_pdt.sql`
 6. Lancer l'application : `python -m streamlit run app/main.py`
 
 L'application cible la base `DEMO` par défaut. La variable `ENVIRONMENT` du `.env` permet de basculer vers une autre base (voir `ARCHITECTURE.md`).
 
-> 🚧 Un script de seed (données fictives) est prévu. Tant qu'il n'existe pas, la base de démonstration est vide et certaines pages peuvent afficher des erreurs.
+> Données fictives : voir [Données de démonstration](#données-de-démonstration). Tant que l'application n'est pas adaptée au nouveau schéma (#18), la base reste vide et certaines pages peuvent afficher des erreurs.
 
-### Schéma v2 (en préparation)
+### Nouveau schéma (en préparation)
 
-Le nouveau modèle de données ([`docs/merise/mcd.md`](docs/merise/mcd.md)) est prêt, mais l'application tourne encore sur le schéma v1 jusqu'à l'adaptation des vues et du code. Pour créer et vérifier une base v2 :
+Le nouveau modèle de données ([`docs/merise/mcd.md`](docs/merise/mcd.md)) est prêt, mais l'application tourne encore sur l'ancien schéma jusqu'à l'adaptation des vues et du code. Pour créer et vérifier une base :
 
     psql -U postgres -c "CREATE DATABASE pft_v2;"
     psql -U postgres -d pft_v2 -f db/schema/create_schema_v2.sql
     psql -U postgres -d pft_v2 -c "\dt"
 
 Résultat attendu : 6 tables (`app_user`, `asset`, `holding`, `movement`, `portfolio`, `quote`). Le script s'exécute dans une transaction : en cas d'erreur, rien n'est créé.
+
+### Données de démonstration
+
+Un script remplit une base vide (schéma ci-dessus chargé) avec des données fictives et reproductibles : 4 portefeuilles, 8 actifs, 408 mouvements et 4 031 cotations (2023 → 2026).
+
+    python -m db.seed.seed
+
+Le script refuse de tourner si `ENVIRONMENT` n'est pas `DEMO`. Il crée deux comptes publics : `admin@example.com` / `demo-admin-2026` et `viewer@example.com` / `demo-viewer-2026`. Les cotations des ETF viennent de Yahoo Finance (usage pédagogique) et sont figées dans `db/seed/data/quotes.csv`. Détails dans [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
 
@@ -81,7 +89,7 @@ Ces scripts **écrivent dans la base ciblée par `ENVIRONMENT`**. Vérifier l'en
 
 ## 🧪 Tests
 
-Tests unitaires sur la logique de calcul, sans base de données : `pip install -r requirements-dev.txt`, puis `pytest` à la racine
+Tests unitaires sur la logique de calcul et sur les contrôles du seed, sans base de données : `pip install -r requirements-dev.txt`, puis `pytest` à la racine
 du projet (`-v` pour le détail). Voir `ARCHITECTURE.md` pour ce qui est couvert.
 
 ---
@@ -89,7 +97,7 @@ du projet (`-v` pour le détail). Voir `ARCHITECTURE.md` pour ce qui est couvert
 ## 📚 Documentation
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) : structure des fichiers, fonctions, vues SQL, conventions.
-- [`docs/merise/mcd.md`](docs/merise/mcd.md) : modèle conceptuel de données (Merise) du schéma v2.
+- [`docs/merise/mcd.md`](docs/merise/mcd.md) : modèle conceptuel de données (Merise) du schéma.
 - [`docs/ci.md`](docs/ci.md) : chaîne d'intégration continue (GitHub Actions).
 - [`docs/veille.md`](docs/veille.md) : veille technologique et choix d'outils.
 

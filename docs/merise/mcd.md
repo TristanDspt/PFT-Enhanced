@@ -18,7 +18,7 @@ Point de départ : le schéma v1 (`db/schema/create_schema_v1.sql`, 4 tables). L
 | RG4 | Une ligne de détention relie un portefeuille et un actif. Un portefeuille contient zéro, une ou plusieurs lignes ; un actif est détenu par zéro, une ou plusieurs lignes ; un même actif n'apparaît qu'une fois par portefeuille. |
 | RG5 | Un mouvement concerne une et une seule ligne de détention. Une ligne de détention a zéro, un ou plusieurs mouvements. |
 | RG6 | Un mouvement a un et un seul type : `ACHAT`, `VENTE`, `DIVIDENDE`, `APPORT`, `RETRAIT`, `ABONDEMENT`, `INTERET`, `AJUSTEMENT`, `RETRAIT_MIROIR`, `TRANSFERT`. |
-| RG7 | Un achat d'ETF génère deux mouvements : l'`ACHAT` sur la ligne du titre, et un `RETRAIT_MIROIR` sur la ligne cash du même portefeuille. Le miroir est exclu des apports. |
+| RG7 | Un achat d'ETF génère deux mouvements : l'`ACHAT` sur la ligne du titre, et un `RETRAIT_MIROIR` sur la ligne cash du même portefeuille. Le miroir est une sortie d'argent (quantité négative) égale au coût de l'achat, sur une ligne cash en euros (prix unitaire 1). Il est exclu des apports. |
 | RG8 | Les mouvements PEE sont saisis en `APPORT`, pas en `ACHAT`, pour compter dans les apports. Un `RETRAIT` est un vrai retrait d'argent et impacte la perf marchés. |
 | RG9 | La quantité d'un mouvement n'est jamais nulle (positive = entrée, négative = sortie). Le prix d'une cotation est strictement positif. Les frais sont positifs ou nuls. |
 | RG10 | Un compte d'accès a un et un seul rôle : `admin` (consultation, saisie, mises à jour) ou `viewer` (consultation seule, utilisé pour la démo). Les comptes ne sont pas rattachés aux portefeuilles : l'app gère un seul patrimoine. |
@@ -106,6 +106,9 @@ Le REAC exige une authentification sur l'API données (C5) et l'API modèle (C9)
 
 **Pourquoi l'établissement reste un attribut de PORTFOLIO.**
 Aucune donnée propre à l'établissement n'est utilisée par l'app. En faire une entité serait de la normalisation sans usage.
+
+**Pourquoi les intérêts des livrets sont saisis à la main.**
+Le taux des livrets change souvent et les intérêts sont calculés par quinzaine : les recalculer dans l'app serait lourd pour une seule ligne par an. Le montant est repris tel que la banque le donne et saisi comme un mouvement `INTERET`. Le seed de démo (#6) simule cette saisie avec un taux annuel fictif.
 
 **Pourquoi la cotation garde un identifiant technique.**
 `(asset_id, quote_date)` pourrait servir d'identifiant, mais un identifiant technique simplifie les jointures et les ETL. L'unicité métier est garantie par une contrainte `UNIQUE` (RG3).

@@ -65,6 +65,7 @@ La logique est **strictement séparée** de l'affichage :
 | `pipelines/etl/update_pee.py` | ETL : fonds d'épargne salariale (fichiers CSV / Excel téléchargés) |
 | `db/schema/` | Schéma de la base |
 | `db/views/` | Vues SQL (sources de données de l'application) |
+| `db/seed/` | Données fictives et reproductibles de la base DEMO : script de seed, cotations figées |
 | `settings/` | Réglages non secrets, et modèle des réglages personnels |
 
 ---
@@ -96,7 +97,13 @@ La logique est **strictement séparée** de l'affichage :
 │   ├── schema/                ← Schéma de la base
 │   ├── views/                 ← Vues SQL
 │   ├── migrations/            ← (réservé)
-│   └── seed/                  ← (réservé : données fictives)
+│   └── seed/                  ← Données fictives de la base DEMO
+│       ├── structure.py       ← Période, chemin du CSV, portefeuilles, actifs, détentions, comptes (en dur)
+│       ├── fetch_quotes.py    ← Cotations (Yahoo + VL fictive du PEE) → data/quotes.csv
+│       ├── movements.py       ← Générateurs de mouvements (fonctions pures)
+│       ├── checks.py          ← Contrôles de cohérence (fonctions pures)
+│       ├── seed.py            ← Point d'entrée : python -m db.seed.seed
+│       └── data/quotes.csv    ← Cotations figées (versionnées)
 ├── settings/
 │   ├── bank.example.yaml      ← Modèle des réglages d'import (versionné)
 │   └── config.yaml            ← Réglages non secrets (taux fiscaux)
@@ -311,9 +318,49 @@ contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df,
 
 ---
 
+## Données de démonstration (seed)
+
+Le dossier `db/seed/` remplit une base **DEMO** avec des données fictives et reproductibles : `python -m db.seed.seed`. La procédure et les comptes de démo sont dans le `README.md`.
+
+### Fonctionnement
+
+`main()` (dans `seed.py`) travaille en deux temps :
+
+1. **En mémoire, sans toucher à la base** : lecture du CSV de cotations, génération des mouvements (fonctions pures de `movements.py`), contrôles (`checks.py`). Si une règle est violée, le script s'arrête ici, avant tout `TRUNCATE`.
+2. **Écriture, dans une seule transaction** : `TRUNCATE ... RESTART IDENTITY`, puis insertion dans l'ordre des clés étrangères (portefeuilles et actifs, lignes de détention, comptes, cotations, mouvements). Les IDs générés par la base (`RETURNING`) sont gardés dans des dicts `{nom: id}` pour les insertions suivantes.
+
+### Fichiers
+
+| Fichier | Rôle |
+| :--- | :--- |
+| `db/seed/structure.py` | Période de la démo, chemin du CSV, portefeuilles, actifs, lignes de détention et comptes, écrits en dur (rien d'aléatoire) |
+| `db/seed/fetch_quotes.py` | Outil lancé à la main et rarement : télécharge les cotations des ETF (Yahoo Finance), génère la VL fictive des fonds du PEE, écrit `data/quotes.csv` |
+| `db/seed/data/quotes.csv` | Cotations figées et versionnées : le seed ne fait aucun appel réseau |
+| `db/seed/movements.py` | Générateurs de mouvements (PEA et CTO, PEE, livrets) : fonctions pures, le `random.Random` est passé en argument |
+| `db/seed/checks.py` | Contrôles de cohérence (soldes jamais négatifs à aucune date, miroirs appariés) : chaque contrôle renvoie la liste de ses erreurs, `run_checks` lève une `ValueError` s'il y en a |
+| `db/seed/seed.py` | Point d'entrée : garde-fou, assemblage, insertions |
+
+### Principes
+
+- **Reproductibilité** : un seul `random.Random(42)` partagé par les générateurs (l'ordre des appels est donc figé), période fixe (1er janvier 2023 → 30 novembre 2026) et cotations figées dans le CSV.
+- **Réservé à la démo** : `check_demo_only()` refuse de tourner si `ENVIRONMENT` n'est pas `DEMO`, ou si le bloc `DEMO` pointe sur la même base et le même hôte que `PROD`.
+- **Requêtes sûres** : les valeurs sont des paramètres SQL. Seul le nom de table est inséré dans la requête d'`insert_returning_id`, après validation par une liste blanche (`ID_COLUMNS`).
+- **Mots de passe** : jamais stockés en clair, hachés avec argon2 (`argon2-cffi`, voir `docs/veille.md`).
+- **Règles de gestion respectées** : RG7 (chaque `ACHAT` d'ETF a son `RETRAIT_MIROIR`, en euros sur la poche cash), RG8 (PEE en `APPORT` et `ABONDEMENT`, jamais en `ACHAT`), RG9 (quantité jamais nulle, le signe donne le sens).
+
+### Limites connues
+
+- Chaque actif a son propre calendrier de cotation : un achat a lieu au premier jour coté de l'actif à partir de la date tirée.
+- `check_mirrors` associe un miroir à un achat par (portefeuille, date) : valable tant qu'il y a un seul achat par portefeuille et par jour. Un second ETF dans un même portefeuille obligerait à ajouter l'actif à la clé.
+- Les intérêts des livrets sont simulés (taux annuel fictif au 31 décembre). En réel, ils sont saisis à la main (voir `docs/merise/mcd.md`).
+- Les données s'arrêtent au 30 novembre 2026 : la démo ne se met pas à jour toute seule.
+- L'application lit encore l'ancien schéma : la base remplie par le seed se vérifie en SQL jusqu'à l'adaptation des vues (#18).
+
+---
+
 ## Tests
 
-Tests unitaires avec **pytest**, sur la logique de calcul uniquement : fonctions pures, DataFrames construits à la main,
+Tests unitaires avec **pytest**, sur la logique de calcul et sur les contrôles du seed : fonctions pures, données construites à la main,
 **sans base de données ni donnée réelle**.
 
 **Lancer** : `pip install pytest`, puis `pytest` à la racine (`-v` pour le détail). Configuration dans `pyproject.toml`
@@ -325,6 +372,7 @@ Tests unitaires avec **pytest**, sur la logique de calcul uniquement : fonctions
 | :--- | :--- |
 | `tests/test_st_logic.py` | Fonctions de `st_logic.py` : capital net, TRI (portefeuille et produit), performance des marchés, patrimoine total, poids par enveloppe, dates de période |
 | `tests/test_constants.py` | Synchronisation entre `MovementType` (`core/constants.py`) et la contrainte `ck_movement_type` du schéma SQL |
+| `tests/test_seed_checks.py` | Contrôles du seed (`db/seed/checks.py`) : mouvements cohérents sans erreur, miroir manquant détecté, solde négatif détecté |
 | `tests/conftest.py` | Fixtures partagées entre fichiers (`flows_df`) |
 
 ### Principes
