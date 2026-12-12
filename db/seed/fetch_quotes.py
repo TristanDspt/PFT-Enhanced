@@ -1,6 +1,13 @@
 # db/seed/fetch_quotes.py
 
-"""Télécharge les cotations réelles (Yahoo Finance) et les fige dans data/quotes.csv."""
+"""
+Télécharge les cotations réelles (Yahoo Finance), génère la VL fictive des fonds PEE
+et fige le tout dans data/quotes.csv.
+
+À lancer à la main et rarement (python -m db.seed.fetch_quotes) : le CSV est versionné et
+seed.py le lit sans réseau. Ne pas le relancer sans raison : Yahoo peut ajuster ses
+historiques, ce qui changerait les données de démo.
+"""
 
 import random
 from datetime import date, timedelta
@@ -23,10 +30,20 @@ FUND_PARAMS = {
 }
 
 
-
 def fetch_asset_quotes(asset_name: str, ticker: str) -> pd.DataFrame:
-    """Retourne les cotations d'un actif : colonnes asset_name, quote_date, price."""
-    # Le paramètre end de yfinance est exclu : on ajoute un jour pour inclure END_DATE
+    """
+    Télécharge les cotations d'un actif sur Yahoo Finance entre START_DATE et END_DATE.
+
+    Args:
+        asset_name (str): nom de l'actif en base (colonne asset_name).
+        ticker (str): ticker Yahoo Finance (ex. ESE.PA).
+
+    Returns:
+        pd.DataFrame: colonnes asset_name, quote_date, price (arrondi à 6 décimales).
+
+    Raises:
+        ValueError: si Yahoo ne renvoie aucune cotation pour ce ticker.
+    """
     end_exclusive = (date.fromisoformat(END_DATE) + timedelta(days=1)).isoformat()
     raw = yf.download(ticker, start=START_DATE, end=end_exclusive, multi_level_index=False)
     if raw.empty:
@@ -44,17 +61,35 @@ def fetch_asset_quotes(asset_name: str, ticker: str) -> pd.DataFrame:
 def generate_fund_quotes(
     asset_name: str, start_price: float, drift: float, volatility: float, rng: random.Random
 ) -> pd.DataFrame:
-    """Génère une VL fictive (marche aléatoire) sur les jours ouvrés de la période."""
+    """
+    Génère une VL fictive (marche aléatoire) sur les jours ouvrés de la période.
+
+    Chaque jour, le prix est multiplié par (1 + variation), la variation étant tirée
+    dans une loi normale de moyenne drift et d'écart-type volatility.
+
+    Args:
+        asset_name (str): nom du fonds en base.
+        start_price (float): VL de départ.
+        drift (float): variation quotidienne moyenne (0.0004 = +0,04 % par jour).
+        volatility (float): écart-type de la variation quotidienne.
+        rng (random.Random): générateur aléatoire seedé.
+
+    Returns:
+        pd.DataFrame: colonnes asset_name, quote_date, price.
+    """
     price = start_price
     rows = []
     for day in pd.bdate_range(START_DATE, END_DATE):
         price *= 1 + rng.gauss(drift, volatility)
         rows.append((asset_name, day.date(), round(price, 6)))
-        
+
     return pd.DataFrame(rows, columns=["asset_name", "quote_date", "price"])
 
 
 def main() -> None:
+    """
+    Télécharge les cotations des actifs cotés, génère la VL des fonds PEE et écrit le CSV.
+    """
     frames = []
     for asset in ASSETS:
         if asset["ticker"] is None:

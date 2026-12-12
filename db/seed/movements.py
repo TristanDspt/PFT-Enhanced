@@ -1,6 +1,11 @@
 # db/seed/movements.py
 
-"""Génération des mouvements fictifs (fonctions pures : cotations en entrée, mouvements en sortie)."""
+"""
+Génération des mouvements fictifs de la démo.
+
+Fonctions pures : cotations et générateur aléatoire en entrée, liste de mouvements
+(dicts) en sortie. Rien n'est lu ni écrit en base, sauf load_quotes qui lit le CSV.
+"""
 
 import random
 from datetime import date
@@ -12,7 +17,15 @@ from core.constants import MovementType
 
 
 def load_quotes(path: Path) -> dict[str, dict[date, float]]:
-    """Lit le CSV et retourne {asset_name: {date: prix}}."""
+    """
+    Lit le CSV de cotations et le range par actif.
+
+    Args:
+        path (Path): chemin du CSV (colonnes asset_name, quote_date, price).
+
+    Returns:
+        dict: {asset_name: {date: prix}}
+    """
     df = pd.read_csv(path)
     df["quote_date"] = pd.to_datetime(df["quote_date"]).dt.date
 
@@ -20,12 +33,33 @@ def load_quotes(path: Path) -> dict[str, dict[date, float]]:
 
 
 def next_quote_date(prices: dict[date, float], target: date) -> date:
-    """Premier jour coté à partir de target (inclus)."""
+    """
+    Retourne le premier jour coté à partir de target (inclus).
+
+    Args:
+        prices (dict): cotations d'UN seul actif, {date: prix} (chaque actif a son calendrier).
+        target (date): date souhaitée.
+
+    Returns:
+        date: la première date de cotation >= target.
+
+    Raises:
+        ValueError: si aucune cotation n'existe à partir de target (fin de période dépassée).
+    """
     return min(d for d in prices if d >= target)
 
 
 def month_starts(start: date, end: date) -> list[date]:
-    """Premier jour de chaque mois entre start et end."""
+    """
+    Liste le premier jour de chaque mois entre start et end.
+
+    Args:
+        start (date): début de la période.
+        end (date): fin de la période.
+
+    Returns:
+        list[date]: un élément par mois, au 1er du mois.
+    """
     return [d.date() for d in pd.date_range(start, end, freq="MS")]
 
 
@@ -39,7 +73,26 @@ def generate_broker_movements(
     min_amount: int,
     max_amount: int,
 ) -> list[dict]:
-    """Chaque mois : APPORT cash, puis ACHAT ETF (parts entières) + RETRAIT_MIROIR."""
+    """
+    Génère les mouvements d'un portefeuille de courtage (PEA, CTO).
+
+    Chaque mois : un APPORT sur la poche cash, puis, au premier jour coté suivant, un ACHAT
+    d'ETF en parts entières avec tout le cash disponible et son RETRAIT_MIROIR (RG7).
+    Si le cash ne permet pas d'acheter une part, il est reporté au mois suivant.
+
+    Args:
+        portfolio_name (str): nom du portefeuille.
+        etf_name (str): nom de l'ETF acheté.
+        cash_name (str): nom de la poche cash du portefeuille.
+        etf_prices (dict): cotations de l'ETF, {date: prix}.
+        months (list[date]): un élément par mois à simuler (1er du mois).
+        rng (random.Random): générateur aléatoire seedé.
+        min_amount (int): apport mensuel minimum, en euros.
+        max_amount (int): apport mensuel maximum, en euros.
+
+    Returns:
+        list[dict]: mouvements (APPORT, ACHAT, RETRAIT_MIROIR), dans l'ordre de génération.
+    """
     movements = []
     cash_balance = 0.0
 
@@ -83,7 +136,22 @@ def generate_pee_movements(
     months: list[date],
     rng: random.Random,
 ) -> list[dict]:
-    """Chaque mois, sur chaque fonds : APPORT + ABONDEMENT (50 % de l'apport), en parts."""
+    """
+    Génère les mouvements d'un PEE : versement et abondement employeur, en parts (RG8).
+
+    À chaque date de months, sur chaque fonds : un APPORT et un ABONDEMENT égal à 50 % de
+    l'apport. La quantité est le montant divisé par la VL du jour.
+
+    Args:
+        portfolio_name (str): nom du portefeuille.
+        funds (dict): {nom du fonds: (apport minimum, apport maximum)}, en euros.
+        quotes (dict): cotations par actif, {asset_name: {date: prix}}.
+        months (list[date]): dates de versement (ex. une par an).
+        rng (random.Random): générateur aléatoire seedé.
+
+    Returns:
+        list[dict]: mouvements (APPORT, ABONDEMENT), dans l'ordre de génération.
+    """
     movements = []
     for month in months:
         target = month.replace(day=rng.randint(1, 28))
@@ -108,7 +176,22 @@ def generate_savings_movements(
     months: list[date],
     rng: random.Random,
 ) -> list[dict]:
-    """Par livret : APPORT mensuel, RETRAIT rare, INTERET chaque 31 décembre."""
+    """
+    Génère les mouvements des livrets : apport mensuel, retraits rares, intérêts annuels.
+
+    Chaque mois : un APPORT (entre le 1er et le 14), et dans environ 10 % des cas un RETRAIT
+    (entre le 15 et le 28) si le solde le permet. Chaque 31 décembre : un INTERET calculé
+    sur le solde (approximation de démo : en réel, il est saisi à la main).
+
+    Args:
+        portfolio_name (str): nom du portefeuille.
+        accounts (dict): {nom du livret: (apport minimum, apport maximum, taux annuel)}.
+        months (list[date]): un élément par mois à simuler (1er du mois).
+        rng (random.Random): générateur aléatoire seedé.
+
+    Returns:
+        list[dict]: mouvements (APPORT, RETRAIT, INTERET), dans l'ordre de génération.
+    """
     movements = []
     for account_name, (min_amount, max_amount, rate) in accounts.items():
         balance = 0.0
