@@ -205,7 +205,7 @@ def generate_savings_movements(
                 "quantity": amount, "unit_price": 1, "fees": 0,
             })
 
-            if rng.random() < 0.1:  # plus d'un retrait par an
+            if rng.random() < 0.1:  # environ 1 retrait par an
                 withdrawal = rng.randint(100, 500)
                 if withdrawal <= balance:
                     balance -= withdrawal

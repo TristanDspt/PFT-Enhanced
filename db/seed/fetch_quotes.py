@@ -11,16 +11,11 @@ historiques, ce qui changerait les données de démo.
 
 import random
 from datetime import date, timedelta
-from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
 
-from db.seed.structure import ASSETS
-
-START_DATE = "2023-01-01"
-END_DATE = "2026-11-30"
-OUTPUT_PATH = Path(__file__).parent / "data" / "quotes.csv"
+from db.seed.structure import ASSETS, END_DATE, OUTPUT_PATH, START_DATE
 
 RNG_SEED = 42
 # (VL de départ, dérive quotidienne, volatilité quotidienne)

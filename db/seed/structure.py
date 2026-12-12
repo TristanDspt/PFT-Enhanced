@@ -1,6 +1,15 @@
 # db/seed/structure.py
 
-"""Structure fixe de la base de démo : portefeuilles, actifs, lignes de détention, comptes."""
+"""
+Structure fixe de la base de démo : période, chemin du CSV, portefeuilles, actifs,
+lignes de détention et comptes.
+"""
+
+from pathlib import Path
+
+START_DATE = "2023-01-01"
+END_DATE = "2026-11-30"
+OUTPUT_PATH = Path(__file__).parent / "data" / "quotes.csv"
 
 PORTFOLIOS = [
     {"portfolio_name": "PEA", "institution_name": "Banque Démo", "wrapper_type": "PEA"},
@@ -33,6 +42,6 @@ HOLDINGS = [
 ]
 
 USERS = [
-    {"email": "admin@example.com", "role": "admin"},
-    {"email": "viewer@example.com", "role": "viewer"},
+    {"email": "admin@example.com", "role": "admin", "password": "demo-admin-2026"},
+    {"email": "viewer@example.com", "role": "viewer", "password": "demo-viewer-2026"},
 ]
