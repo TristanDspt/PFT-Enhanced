@@ -23,7 +23,7 @@
 - [x] **ETL** : scripts `update_price.py` et `update_pee.py` opérationnels
 - [x] **Vues SQL** : vues métier créées (view_global_portefeuille, view_historique_*, view_apports_*, etc.)
 - [x] **Page Saisie** : formulaire de saisie manuelle mensuel
-- [x] **App v1** : page KPIs, 5 dashboards (ETF, PEA, CTO, STEF, CiC), import CSV
+- [x] **App v1** : page KPIs, 5 dashboards (ETF, PEA, CTO, PEE x2), import CSV
 - [x] **Repo v1** passé en privé (preuve d'auteur)
 - [x] **Sauvegarde de la base perso** : dump hebdo automatisé (`pg_dump` + Planificateur de tâches, 4 dumps conservés sur OneDrive), restauration testée — test de restauration à refaire chaque mois
 
@@ -84,8 +84,8 @@
 **2.1 Conception globale de l'app (avant tout dev v2)**
 - [x] User stories de l'app avec critères d'acceptation incluant l'accessibilité (WCAG) — C14 · #19
 - [x] Wireframes / parcours utilisateurs (rapides : la v1 existe déjà) — C14 · #20
-- [ ] Specs techniques : archi n-tiers (Streamlit / API données / API modèle / PostgreSQL + big data), outils, services éco-responsables — C15 · #21
-- [ ] Diagramme de flux de données — C15 · #21
+- [x] Specs techniques : archi n-tiers (Streamlit / API données / API modèle / PostgreSQL + big data), outils, services éco-responsables — C15 · #21
+- [x] Diagramme de flux de données — C15 · #21
 
 **2.2 Cadrage du bloc données**
 - [ ] Specs techniques du bloc (sources, flux, stockage) — C1, C15
@@ -169,7 +169,7 @@
 
 ### 🖥️ 5. Application & livraison (mi-juillet–mi-août 2027) — E4
 > Conception déjà faite en 2.1 : ici uniquement du dev, de la livraison et une mise à jour des specs si besoin.
-- [ ] 🎓 Accessibilité : RGAA / WCAG, limites de Streamlit
+- [ ] 🎓 Accessibilité : WCAG, limites de Streamlit
 - [ ] Authentification + gestion des droits — C17
 - [ ] Sécurité OWASP + éco-conception — C17
 - [ ] Audit accessibilité : contrastes, alternatives textuelles des graphs, navigation clavier — C14, C17
