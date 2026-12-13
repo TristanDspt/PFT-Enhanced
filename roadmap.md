@@ -82,7 +82,7 @@
 
 ### 📥 2. Bloc Données (mi-déc 2026–fév 2027) — E1
 **2.1 Conception globale de l'app (avant tout dev v2)**
-- [ ] User stories de l'app avec critères d'acceptation incluant l'accessibilité (RGAA/WCAG) — C14 · #19
+- [x] User stories de l'app avec critères d'acceptation incluant l'accessibilité (WCAG) — C14 · #19
 - [ ] Wireframes / parcours utilisateurs (rapides : la v1 existe déjà) — C14 · #20
 - [ ] Specs techniques : archi n-tiers (Streamlit / API données / API modèle / PostgreSQL + big data), outils, services éco-responsables — C15 · #21
 - [ ] Diagramme de flux de données — C15 · #21
@@ -199,6 +199,7 @@
 ---
 
 ### 🚨 7. Bugs Mineurs
+- [ ] **Saisie, libellés** : sélecteur « Livret » → « Enveloppe » (vue Titres) et « Compte » (vue Flux Cash)
 - [ ] **Graph dashboards** : premier mois sans data `NaN sur diff`
 - [ ] **Graph perf mensuelle** : mois civils (mois en cours partiel) ≠ fenêtre des KPI → aligner ou légender
 - [ ] **Cosmétique** : en-têtes qui parlent encore de `Home.py` (`KPIs.py`, `st_charts.py`), docstring de `config.py` (`database.py` → `db_engine.py`)
