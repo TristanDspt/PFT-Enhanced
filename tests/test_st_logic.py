@@ -126,8 +126,10 @@ def test_total_wealth_includes_cash_and_inactive(global_df):
 # ── get_market_perf ──────────────────────────────────────────────────────────────────────────────
 
 def test_market_perf_excludes_cash_and_counts_employer_match():
-    """Le cash est exclu du calcul ; l'abondement entre dans la base :
-    140 € de profit sur 1400 € investis (900 + 400 + 100 d'abondement) = 10 %."""
+    """
+    Le cash est exclu du calcul ; l'abondement entre dans la base :
+    140 € de profit sur 1400 € investis (900 + 400 + 100 d'abondement) = 10 %.
+    """
     df = pd.DataFrame({
         "pdt_cash":        [False, False, True],
         "profit_euro":     [100, 40, 999],
@@ -154,6 +156,36 @@ def test_market_perf_zero_invested_gives_zero_pct():
 
     assert result["euro"] == pytest.approx(50)
     assert result["pct"] == 0
+
+
+# ── get_account_totals ───────────────────────────────────────────────────────────────────────────
+
+def test_account_totals_sums_each_envelope():
+    """Chaque enveloppe additionne le capital de ses portefeuilles : ETF = PEA + CTO, PEE = STEF + CiC."""
+    df = pd.DataFrame({
+        "ptf_id":         [1, 2, 3, 4, 6],
+        "pdt_est_actif":  [True, True, True, True, True],
+        "capital_actuel": [500.0, 100.0, 300.0, 50.0, 200.0],
+    })
+
+    result = st_logic.get_account_totals(df)
+
+    assert result["etf"] == pytest.approx(600.0)
+    assert result["pee"] == pytest.approx(350.0)
+    assert result["savings"] == pytest.approx(200.0)
+
+
+def test_account_totals_ignores_inactive_products():
+    """Un produit inactif n'entre pas dans le total de son enveloppe, comme pour les poids."""
+    df = pd.DataFrame({
+        "ptf_id":         [1, 1],
+        "pdt_est_actif":  [True, False],
+        "capital_actuel": [500.0, 500.0],
+    })
+
+    result = st_logic.get_account_totals(df)
+
+    assert result["etf"] == pytest.approx(500.0)
 
 
 # ── get_account_weights ──────────────────────────────────────────────────────────────────────────

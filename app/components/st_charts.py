@@ -77,8 +77,8 @@ def make_donuts(df, names, values, color_discrete_map, center_label, rotation=No
     # Layout + annotations : label en haut, poids en grand en bas
     annotations = []
     if weight is not None:
-        annotations.append(dict(text=center_label, x=0.5, y=0.6, showarrow=False, font=dict(size=18)))
-        annotations.append(dict(text=f"<b>{weight:.0f}%</b>", x=0.51, y=0.4, showarrow=False, font=dict(size=35)))
+        annotations.append(dict(text=center_label, x=0.5, y=0.7, showarrow=False, font=dict(size=20)))
+        annotations.append(dict(text=f"<b>{weight:.0f}%</b>", x=0.507, y=0.3, showarrow=False, font=dict(size=35)))
     else:
         annotations.append(dict(text=center_label, x=0.5, y=0.5, showarrow=False, font=dict(size=18)))
     

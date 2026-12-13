@@ -50,6 +50,17 @@ st.markdown("""
     [data-testid="stMetricDelta"] {
     justify-content: center;
     }
+    /* Libellés masqués (label_visibility="collapsed") : invisibles à l'écran,
+       conservés pour les lecteurs d'écran */
+    [data-testid="stMetricLabel"][visibility="2"] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        min-height: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -100,6 +111,7 @@ capital     = logic.get_total_wealth(df)
 market_perf = logic.get_market_perf(df)
 etf_df      = df.query("ptf_id in (1, 2)")
 perf_etf    = logic.get_market_perf(etf_df)
+totals      = logic.get_account_totals(df)
 weights     = logic.get_account_weights(df)
 tri_global  = logic.get_portfolio_tri(df, flows_df, [1, 2, 3, 4])
 
@@ -172,23 +184,29 @@ savings_donut_df['legend_label'] = savings_donut_df['pdt_id'].map({10: "Livret A
 fig_etf = charts.make_donuts(
     df=etf_donut_df, names='legend_label', values='capital_actuel',
     color_discrete_map={"S&P 500": "#822A2A", "Gold": "#D3AF37"},
-    center_label="Poids ETF", weight=weights['etf']
+    center_label="ETF", weight=weights['etf']
 )
 fig_pee = charts.make_donuts(
     df=pee_donut_df, names='legend_label', values='capital_actuel',
     color_discrete_map={"STEF": "#00519e", "CiC": "#018289"},
-    center_label="Poids PEE", weight=weights['pee']
+    center_label="PEE", weight=weights['pee']
 )
 fig_liv = charts.make_donuts(
     df=savings_donut_df, names='legend_label', values='capital_actuel',
     color_discrete_map={"Livret A": "#FF8C00", "LEP": "#540A88"},
-    center_label="Poids Livrets", weight=weights['savings']
+    center_label="Livrets", weight=weights['savings']
 )
 
 col4, col5, col6 = st.columns(3)
-with col4: st.plotly_chart(fig_etf, width='stretch', config={'displayModeBar': False})
-with col5: st.plotly_chart(fig_pee, width='stretch', config={'displayModeBar': False})
-with col6: st.plotly_chart(fig_liv, width='stretch', config={'displayModeBar': False})
+with col4:
+    st.plotly_chart(fig_etf, width='stretch', config={'displayModeBar': False})
+    st.metric("Total ETF", f"{totals['etf']:,.0f} €".replace(",", " "), label_visibility="collapsed")
+with col5:
+    st.plotly_chart(fig_pee, width='stretch', config={'displayModeBar': False})
+    st.metric("Total PEE", f"{totals['pee']:,.0f} €".replace(",", " "), label_visibility="collapsed")
+with col6:
+    st.plotly_chart(fig_liv, width='stretch', config={'displayModeBar': False})
+    st.metric("Total Livrets", f"{totals['savings']:,.0f} €".replace(",", " "), label_visibility="collapsed")
 
 st.divider()
 

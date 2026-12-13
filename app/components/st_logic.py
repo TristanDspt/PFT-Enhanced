@@ -81,6 +81,25 @@ def get_market_perf(df: pd.DataFrame) -> dict[str, float]:
     return {"euro": profit_euro, "pct": profit_pct}
 
 
+def get_account_totals(df: pd.DataFrame) -> dict[str, float]:
+    """
+    Calcule le capital de chaque enveloppe (en euros), produits actifs uniquement.
+
+    Args:
+        df (DataFrame): view_global_portefeuille
+
+    Returns:
+        dict: {"etf": float, "pee": float, "savings": float}
+    """
+    groups = {"etf": [1, 2], "pee": [3, 4], "savings": [6]}
+    active_df = df.query("pdt_est_actif == True")
+
+    return {
+        name: active_df.query("ptf_id in @ids")["capital_actuel"].sum()
+        for name, ids in groups.items()
+    }
+
+
 def get_account_weights(df: pd.DataFrame) -> dict[str, float]:
     """
     Calcule le poids de chaque enveloppe dans le patrimoine total (en %).
