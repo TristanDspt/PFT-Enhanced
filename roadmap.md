@@ -94,7 +94,7 @@
 
 **2.3 Scraping news**
 - [x] 🎓 Bases du scraping (HTML, parsing) + `requests` / `beautifulsoup4` dans `requirements.txt` — #23
-- [ ] Specs d'extraction : sources, CGU / robots.txt, flux RSS privilégiés quand dispo (plus stables qu'une page HTML) — C1 · #23
+- [ ] Specs d'extraction : sources, CGU / robots.txt, flux RSS quand dispo pour lister les articles, scraping HTML pour le contenu et les sites sans flux — C1
 - [ ] Scraper : point d'entrée, gestion d'erreurs, logs, sauvegarde — C1 · #23
 - [ ] Tests du scraper sur des pages HTML sauvegardées (détecte la casse si un site change sa structure) — C1, C18 · #24
 

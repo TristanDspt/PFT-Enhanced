@@ -58,14 +58,14 @@ Les phases citées sont celles de la section 7. « Socle » désigne les fonctio
 | # | Objectif | Détail | Phase |
 | :--- | :--- | :--- | :--- |
 | T1 | Architecture n-tiers | Streamlit, API données, API modèle, PostgreSQL et stockage big data. Calculs, graphiques et accès aux données dans des modules séparés | 1 à 5 |
-| T2 | Collecte multi-sources | API (yfinance), fichiers CSV / Excel, scraping de news (flux RSS privilégiés), avec gestion d'erreurs et logs | 2 |
+| T2 | Collecte multi-sources | API (yfinance), fichiers CSV / Excel, news financières (flux RSS quand ils existent, scraping HTML des pages d'articles pour le contenu et pour les sites sans flux), avec gestion d'erreurs et logs | 2 |
 | T3 | Stockage | PostgreSQL modélisé en Merise (patrimoine, comptes) ; stockage big data local pour les news, techno choisie en phase 2 | 1 et 2 |
 | T4 | Agrégation et conformité | Nettoyage et homogénéisation des données, registre des traitements RGPD, procédures de purge | 2 |
 | T5 | API REST données | FastAPI, authentification, validation des entrées (Pydantic), documentation OpenAPI, OWASP API Security Top 10 | 2 |
 | T6 | Service LLM | Benchmark de services, paramétrage du service retenu, endpoint de synthèse | 3 |
 | T7 | Modèle de sentiment et MLOps | Jeu de données public, entraînement, évaluation, API du modèle, versionnement données et modèles, tests, monitoring, livraison continue | 4 |
 | T8 | Qualité et livraison | Tests pytest, CI GitHub Actions (ruff, pytest), CD par build d'images Docker, pré-production locale | 1 à 5 |
-| T9 | Accessibilité, sécurité, éco-conception | Objectifs RGAA / WCAG dans les critères d'acceptation, audit d'accessibilité, hash des mots de passe, services éco-responsables favorisés | 2 et 5 |
+| T9 | Accessibilité, sécurité, éco-conception | Objectifs WCAG dans les critères d'acceptation, audit d'accessibilité, hash des mots de passe, services éco-responsables favorisés | 2 et 5 |
 
 ---
 
@@ -78,7 +78,7 @@ Les phases citées sont celles de la section 7. « Socle » désigne les fonctio
 | **Développement** | Windows, Python 3.14, PostgreSQL 18 installé en local, venv `.venv` dans le dossier du projet |
 | **Bases de données** | `DEMO` (base fictive créée par le seed, cible par défaut) et `PROD` (données réelles, hors dépôt). Le choix se fait par la variable `ENVIRONMENT` du `.env` |
 | **Intégration continue** | GitHub Actions, runner `ubuntu-latest`, Python 3.14 : lint (ruff) et tests (pytest) à chaque push et pull request sur `main` ([détail](../ci.md)) |
-| **Pré-production** | Locale, dockerisée (app, APIs, stockage big data) |
+| **Pré-production** | Locale, dockerisée (app, APIs, PostgreSQL, stockage big data) |
 | **Démonstration** | Laptop, base `DEMO` |
 
 ### 4.2 Contraintes techniques
