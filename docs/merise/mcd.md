@@ -35,7 +35,7 @@ Point de départ : le schéma v1 (`db/schema/create_schema_v1.sql`, 4 tables). L
 | `role` | Rôle | AN | 10 | APP_USER | Domaine : `admin`, `viewer` |
 | `created_at` | Date de création du compte | D/H | — | APP_USER | Sert à la purge RGPD |
 | `portfolio_id` | Identifiant portefeuille | N | — | PORTFOLIO | Identifiant |
-| `portfolio_name` | Nom affiché | AN | 50 | PORTFOLIO | Ex. « PEA », « PEE STEF » |
+| `portfolio_name` | Nom affiché | AN | 50 | PORTFOLIO | Ex. « PEA », « CTO » |
 | `institution_name` | Établissement | AN | 50 | PORTFOLIO | Ex-`ptf_nom_banque` |
 | `wrapper_type` | Type d'enveloppe | AN | 10 | PORTFOLIO | Domaine : `PEA`, `CTO`, `PEE`, `LIVRET` (RG1) |
 | `is_active` | Portefeuille ouvert | B | — | PORTFOLIO | Ex-`ptf_est_actif` |
