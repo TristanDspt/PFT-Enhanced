@@ -199,7 +199,7 @@
 ---
 
 ### 🚨 7. Bugs Mineurs
-- [ ] **Saisie, libellés** : sélecteur « Livret » → « Enveloppe » (vue Titres) et « Compte » (vue Flux Cash)
+- [x] **Saisie, libellés** : sélecteur « Livret » → « Enveloppe » (vue Titres) et « Compte » (vue Flux Cash)
 - [ ] **Graph dashboards** : premier mois sans data `NaN sur diff`
 - [ ] **Graph perf mensuelle** : mois civils (mois en cours partiel) ≠ fenêtre des KPI → aligner ou légender
 - [ ] **Cosmétique** : en-têtes qui parlent encore de `Home.py` (`KPIs.py`, `st_charts.py`), docstring de `config.py` (`database.py` → `db_engine.py`)

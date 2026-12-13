@@ -101,7 +101,7 @@ if selected_view == "💸 Flux Cash":
     # Ligne 1
     col1, col2, col3 = st.columns([0.5, 2, 0.5])
     with col2:
-        selected_cash_account = st.selectbox("Livret", cash_account_options)
+        selected_cash_account = st.selectbox("Compte", cash_account_options)
         # On récupère tout d'un coup
         selection = cash_products_df[cash_products_df['cash_label'] == selected_cash_account].iloc[0]
         product_id = selection['pdt_id'] 
@@ -132,7 +132,7 @@ elif selected_view == "📈 Titres":
     # Ligne 1
     col1, col2, col3 = st.columns(3)
     with col1:
-        selected_account = st.selectbox("Livret", securities_account_options)
+        selected_account = st.selectbox("Enveloppe", securities_account_options)
         portfolio_id = securities_portfolios_df[securities_portfolios_df['securities_label'] == selected_account]['ptf_id'].values[0]
         
     with col2:
