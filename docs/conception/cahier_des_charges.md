@@ -31,7 +31,7 @@ Les user stories, les wireframes, les spécifications techniques détaillées et
 
 **Systèmes externes** (sources de données, pas des acteurs) : Yahoo Finance via yfinance (cours), fichiers CSV / Excel téléchargés chez les gestionnaires de PEE, sites de news financières (scraping prévu en phase 2).
 
-Les rôles et leurs droits sont définis dans le [MCD](merise/mcd.md) (RG10).
+Les rôles et leurs droits sont définis dans le [MCD](../merise/mcd.md) (RG10).
 
 ---
 
@@ -77,7 +77,7 @@ Les phases citées sont celles de la section 7. « Socle » désigne les fonctio
 | :--- | :--- |
 | **Développement** | Windows, Python 3.14, PostgreSQL 18 installé en local, venv `.venv` dans le dossier du projet |
 | **Bases de données** | `DEMO` (base fictive créée par le seed, cible par défaut) et `PROD` (données réelles, hors dépôt). Le choix se fait par la variable `ENVIRONMENT` du `.env` |
-| **Intégration continue** | GitHub Actions, runner `ubuntu-latest`, Python 3.14 : lint (ruff) et tests (pytest) à chaque push et pull request sur `main` ([détail](ci.md)) |
+| **Intégration continue** | GitHub Actions, runner `ubuntu-latest`, Python 3.14 : lint (ruff) et tests (pytest) à chaque push et pull request sur `main` ([détail](../ci.md)) |
 | **Pré-production** | Locale, dockerisée (app, APIs, stockage big data) |
 | **Démonstration** | Laptop, base `DEMO` |
 
@@ -101,7 +101,7 @@ Les phases citées sont celles de la section 7. « Socle » désigne les fonctio
 
 | Ressource | Choix |
 | :--- | :--- |
-| **Outils et bibliothèques** | Gratuits ou open source (Python, PostgreSQL, Streamlit, FastAPI, Docker, GitHub Actions, ruff, pytest, Mocodo), voir [`veille.md`](veille.md) |
+| **Outils et bibliothèques** | Gratuits ou open source (Python, PostgreSQL, Streamlit, FastAPI, Docker, GitHub Actions, ruff, pytest, Mocodo), voir [`veille.md`](../veille.md) |
 | **Données** | Sources gratuites : yfinance, fichiers CSV / Excel, flux RSS |
 | **Infrastructure** | Postes existants, Docker en local (gratuit pour l'usage personnel et l'éducation) |
 | **Service LLM** | Choisi dans le benchmark de la phase 3, avec le budget 0 € comme critère éliminatoire |
@@ -118,15 +118,15 @@ Les phases citées sont celles de la section 7. « Socle » désigne les fonctio
 | **Backlog et suivi** | GitHub Projects : board Kanban, champ Sprint, issues numérotées (#N), milestones = phases de la roadmap |
 | **Rituels** | Rétro en fin de sprint, notée dans une issue « Rétro sprint N » (ce qui a marché, ce qui a coincé, ce qu'on change, prévu vs fait), puis remplissage du sprint suivant |
 | **Points de contrôle** | Bilan à chaque fin de phase, avec une marge avant la phase suivante |
-| **Traçabilité** | Commits en français, chaque issue fermée par son commit (`closes #N`). [`roadmap.md`](../roadmap.md) relie chaque tâche aux compétences du REAC |
-| **Qualité** | CI à chaque push et pull request : lint (ruff) et tests (pytest). Détail dans [`ci.md`](ci.md) |
-| **Documentation** | Au fil de l'eau : [`ARCHITECTURE.md`](../ARCHITECTURE.md) mis à jour en fin de session, une fiche par techno dans [`veille.md`](veille.md) |
+| **Traçabilité** | Commits en français, chaque issue fermée par son commit (`closes #N`). [`roadmap.md`](../../roadmap.md) relie chaque tâche aux compétences du REAC |
+| **Qualité** | CI à chaque push et pull request : lint (ruff) et tests (pytest). Détail dans [`ci.md`](../ci.md) |
+| **Documentation** | Au fil de l'eau : [`ARCHITECTURE.md`](../../ARCHITECTURE.md) mis à jour en fin de session, une fiche par techno dans [`veille.md`](../veille.md) |
 
 ---
 
 ## 7. Planification
 
-Détail des tâches par phase : [`roadmap.md`](../roadmap.md).
+Détail des tâches par phase : [`roadmap.md`](../../roadmap.md).
 
 | Phase | Période | Épreuve |
 | :--- | :--- | :--- |

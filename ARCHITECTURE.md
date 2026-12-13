@@ -114,6 +114,7 @@ La logique est **strictement séparée** de l'affichage :
 ├── tests/                     ← tests unitaires (pytest)
 ├── docker/                    ← (réservé)
 ├── .github/workflows/         ← (réservé : CI)
+├── docs/conception/           ← Cahier des charges, user stories, wireframes
 ├── docs/images/               ← Assets visuels
 ├── .env.example               ← Modèle des variables d'environnement
 ├── .gitignore

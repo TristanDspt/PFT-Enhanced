@@ -65,10 +65,10 @@ Spécifications fonctionnelles de l'application sous forme de user stories. Chaq
 **Story** : En tant qu'*admin*, je veux lire un résumé des news financières et leurs tendances, afin de suivre l'actualité sans tout lire.
 
 **Scénarios**
-1. *Quand* j'ouvre la page « News & tendances », *alors* je vois une synthèse datée, ses tendances et les liens vers les articles sources.
+1. *Quand* j'ouvre la page « News & tendances », *alors* je vois une synthèse avec sa date de mise à jour, ses tendances et les liens vers les articles sources.
 2. *Étant donné* le service LLM indisponible ou aucune news, *alors* un message clair s'affiche et le reste de l'app fonctionne.
 
-**Critères** : chaque tendance cite une source consultable. Accessibilité : A1, A8.
+**Critères** : chaque tendance cite une source consultable ; la synthèse porte sur les 30 derniers jours (valeur paramétrable côté service). Accessibilité : A1, A8.
 
 ## US6 : Voir le sentiment des news *(phase 4)*
 

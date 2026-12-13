@@ -97,6 +97,9 @@ du projet (`-v` pour le détail). Voir `ARCHITECTURE.md` pour ce qui est couvert
 ## 📚 Documentation
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) : structure des fichiers, fonctions, vues SQL, conventions.
+- [`docs/conception/cahier_des_charges.md`](docs/conception/cahier_des_charges.md) : cahier des charges (contexte, acteurs, objectifs, contraintes, budget, organisation).
+- [`docs/conception/user_stories.md`](docs/conception/user_stories.md) : user stories avec critères d'accessibilité (WCAG).
+- [`docs/conception/wireframes.md`](docs/conception/wireframes.md) : parcours utilisateurs et wireframes des écrans.
 - [`docs/merise/mcd.md`](docs/merise/mcd.md) : modèle conceptuel de données (Merise) du schéma.
 - [`docs/ci.md`](docs/ci.md) : chaîne d'intégration continue (GitHub Actions).
 - [`docs/veille.md`](docs/veille.md) : veille technologique et choix d'outils.
