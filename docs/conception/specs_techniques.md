@@ -45,6 +45,8 @@ Architecture n-tiers : chaque couche ne parle qu'à la couche voisine. Les règl
 | pyxirr | 0.10.8 | Calcul du TRI |
 | yfinance | 1.1.0 | Cotations Yahoo Finance |
 | openpyxl | 3.1.5 | Import des fichiers Excel du PEE |
+| requests | 2.34.2 | Requêtes HTTP pour la collecte des news (scraper à venir) |
+| beautifulsoup4 | 4.15.0 | Parsing des pages HTML collectées (scraper à venir) |
 | argon2-cffi | 25.1.0 | Hachage des mots de passe |
 | python-dotenv, PyYAML | 1.2.4 / 6.0.3 | Lecture du `.env` et des réglages YAML |
 
