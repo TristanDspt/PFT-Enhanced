@@ -71,7 +71,7 @@
 - [x] 🎓 Bases de l'agile : Scrum (sprints, rituels, rôles) vs Kanban — #11
 - [x] Sprints de 2 semaines lancés (sprint 1 : 2 → 15 nov) — C16 · #11
 - [x] Rétros en place (une issue rétro par fin de sprint) — C16
-- [ ] Cahier des charges minimal : contexte, acteurs, objectifs, contraintes (budget 0 €, local), planning — E1, C14 · #12
+- [x] Cahier des charges minimal : contexte, acteurs, objectifs, contraintes (budget 0 €, local), planning — E1, C14 · #12
 - [x] Veille : fichier `docs/veille.md`, une fiche par techno découverte (techno, source + fiabilité, description rapide), alimenté au fil du projet — C6 · #13
 - [x] Doc d'installation PostgreSQL + script de création du schéma — C4 · #2
 
