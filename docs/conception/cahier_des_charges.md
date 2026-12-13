@@ -102,7 +102,7 @@ Les phases citées sont celles de la section 7. « Socle » désigne les fonctio
 | Ressource | Choix |
 | :--- | :--- |
 | **Outils et bibliothèques** | Gratuits ou open source (Python, PostgreSQL, Streamlit, FastAPI, Docker, GitHub Actions, ruff, pytest, Mocodo), voir [`veille.md`](../veille.md) |
-| **Données** | Sources gratuites : yfinance, fichiers CSV / Excel, flux RSS |
+| **Données** | Sources gratuites : yfinance, fichiers CSV / Excel, flux RSS, pages web publiques |
 | **Infrastructure** | Postes existants, Docker en local (gratuit pour l'usage personnel et l'éducation) |
 | **Service LLM** | Choisi dans le benchmark de la phase 3, avec le budget 0 € comme critère éliminatoire |
 
