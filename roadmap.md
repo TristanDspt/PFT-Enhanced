@@ -91,7 +91,7 @@
 **2.2 Cadrage du bloc données**
 - [x] Specs techniques du bloc (sources, flux, stockage), intégrées aux specs techniques — C1, C15 · #21
 - [x] 🎓 Découverte big data : principes, technos citées par le REAC (Hive, Spark…) — #22
-- [ ] Choix de la techno big data pour les news, justifié au regard du REAC — C1, C2 🔶 · #22
+- [x] Choix de la techno big data pour les news, justifié au regard du REAC — C1, C2 🔶 · #22
 
 **2.3 Scraping news**
 - [x] 🎓 Bases du scraping (HTML, parsing) + `requests` / `beautifulsoup4` dans `requirements.txt` — #23

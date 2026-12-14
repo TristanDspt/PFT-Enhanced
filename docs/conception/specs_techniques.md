@@ -18,7 +18,7 @@ Architecture n-tiers : chaque couche ne parle qu'à la couche voisine. Les règl
 | **Service LLM** | Synthèse des news et des tendances, appelée par un endpoint FastAPI | Choix en attente (benchmark, phase 3) | À venir (phase 3) |
 | **API modèle** | Expose le modèle de sentiment | FastAPI | À venir (phase 4) |
 | **Données relationnelles** | Patrimoine, mouvements, cotations, comptes | PostgreSQL | Existant |
-| **Stockage big data** | News collectées | Choix en attente (#22) | À venir (phase 2) |
+| **Stockage big data** | News collectées, stockées en documents JSON | MongoDB | À venir (phase 2, #25) |
 | **Collecte** | Cotations, imports PEE, collecte de news | Scripts Python (`pipelines/`) | ETL existant, collecte de news à venir (phase 2) |
 
 **Communication entre couches**
@@ -68,7 +68,7 @@ Architecture n-tiers : chaque couche ne parle qu'à la couche voisine. Les règl
 | Brique | Rôle | Statut |
 | :--- | :--- | :--- |
 | FastAPI, Pydantic | API données (phase 2) et API modèle (phase 4) | À venir |
-| Stockage big data | News collectées | Choix en attente (#22) |
+| MongoDB, pymongo | Stockage big data des news (documents JSON), accès depuis Python | À venir |
 | Service LLM | Synthèse des news | Choix en attente (benchmark, phase 3) |
 | Bibliothèques ML | Entraînement et évaluation du modèle de sentiment | Choix en attente (phase 4) |
 
@@ -84,7 +84,7 @@ Les environnements (développement, bases `DEMO` et `PROD`, CI, pré-production,
 | :--- | :--- | :--- |
 | Application Streamlit | `python -m streamlit run app/main.py` | Conteneur Docker |
 | API données et API modèle | Inexistantes | Conteneurs Docker |
-| Stockage big data | Inexistant | Conteneur Docker (technologie : choix en attente) |
+| Stockage big data | Inexistant | Conteneur Docker MongoDB (image officielle) |
 | PostgreSQL | Installation locale | Conteneur Docker avec volume persistant |
 
 **Configuration** : tout passe par `core/config.py`. Les secrets et paramètres de connexion sont dans `.env` (non versionné, modèle `.env.example`), les paramètres techniques dans `settings/config.yaml`. La variable `ENVIRONMENT` choisit la base (`DEMO` par défaut, ou `PROD`). Une variable obligatoire absente arrête l'application au démarrage avec un message explicite.
@@ -150,7 +150,7 @@ flowchart LR
     USER(["Utilisateur"]) <--> APP
 
     NEWS["Sites de news<br/>(RSS et pages HTML)"] -.-> SCR["Collecte des news<br/>RSS et scraping HTML"]
-    SCR -.-> BD[("Stockage big data<br/>choix en attente")]
+    SCR -.-> BD[("MongoDB<br/>news en JSON")]
     BD -.-> LLM["Service LLM<br/>choix en attente"]
     BD -.-> MOD["API modèle<br/>sentiment"]
     LLM -.-> RES[("Synthèses et sentiments<br/>lieu en attente")]
@@ -170,5 +170,5 @@ flowchart LR
 | PostgreSQL | Patrimoine, mouvements, cotations, comptes | Existant |
 | Journaux (`logs/`) | Traces des scripts de collecte, non versionnées | Existant |
 | Fichiers de données (`data/`) | Fichiers bruts et transformés, non versionnés | Existant |
-| Stockage big data | News collectées | À venir (choix en attente) |
+| MongoDB | News collectées (documents JSON) | À venir |
 | Synthèses et sentiments | Résultats du LLM et du modèle de sentiment | À venir (lieu en attente) |
