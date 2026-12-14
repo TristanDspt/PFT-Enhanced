@@ -7,14 +7,16 @@
 **Contraintes assumées**
 - Budget 0 € : tout tourne en local (pré-prod locale dockerisée, pas de cloud payant).
 - Démo, tests et CI sur données fictives uniquement : zéro donnée perso ni secret dans le repo.
-- Temps hebdo encore inconnu : mesuré sur 2-3 semaines, planning réajusté au 🛑 de fin novembre.
+- Planning des phases 2 à 5 à revoir (arbitrage de périmètre à faire).
+- Rendu : 3 rapports écrits (un par bloc de compétences, 15 à 20 pages chacun) à rendre fin août 2027, soutenance début septembre.
 - Règle d'or : viser la validation des critères, pas la perfection. Documenter chaque brique dès qu'elle est finie.
 
 ---
 
 ### ❓ Questions pour le prof (prochaine session)
-- [ ] **Rapports** : un rapport par épreuve (E1 → E4) ou un dossier unique pour la soutenance ?
-- [x] **Veille (C6)** : centrée sur le choix des technos IA, documentée au fil de la découverte des outils (techno choisie, fiabilité de la source, description rapide)
+- [x] **Rapports** : 3 rapports écrits, un par bloc (15 à 20 pages), rendu fin août ; préparation de la soutenance début septembre
+- [x] **Veille / bench (C6, C7)** : veille centrée sur le choix du service IA (même format que `veille.md`) + tableau de bench (services en lignes, critères en colonnes) ; pas de rituel hebdomadaire exigé
+- [ ] **E5 (debug / incident, fait en cours)** : à intégrer au rapport du bloc 3 ?
 - [ ] **Programme / calendrier des modules** : pour caler les briques PFT sur le temps de cours (projet réalisable en cours si le sujet colle)
 
 ---
@@ -29,7 +31,7 @@
 
 ---
 
-### 🏗️ 1. Fondations v2 (oct–nov 2026)
+### 🏗️ 1. Fondations v2 (oct. 2026 – janv. 2027)
 > Uniquement ce qui conditionne la suite. Ordre à respecter.
 
 **1.1 Repo propre**
@@ -72,11 +74,10 @@
 - [x] Sprints de 2 semaines lancés (sprint 1 : 2 → 15 nov) — C16 · #11
 - [x] Rétros en place (une issue rétro par fin de sprint) — C16
 - [x] Cahier des charges minimal : contexte, acteurs, objectifs, contraintes (budget 0 €, local), planning — E1, C14 · #12
-- [x] Veille : fichier `docs/veille.md`, une fiche par techno découverte (techno, source + fiabilité, description rapide), alimenté au fil du projet — C6 · #13
+- [x] Journal des choix techniques : `docs/veille.md`, une fiche par techno retenue (source + fiabilité, alternatives écartées) — sert à justifier les choix dans les rapports · #13
 - [x] Doc d'installation PostgreSQL + script de création du schéma — C4 · #2
 
-🛑 **Fin novembre** : bilan du temps réel mesuré → réajustement de toute la suite du planning.
-⏸️ **Marge** : 1re quinzaine de décembre.
+🛑 **Fin novembre** : fait — fin de la phase 1 décalée au sprint 5.
 
 ---
 
@@ -88,8 +89,8 @@
 - [x] Diagramme de flux de données — C15 · #21
 
 **2.2 Cadrage du bloc données**
-- [ ] Specs techniques du bloc (sources, flux, stockage) — C1, C15
-- [ ] 🎓 Découverte big data : principes, technos citées par le REAC (Hive, Spark…) — #22
+- [x] Specs techniques du bloc (sources, flux, stockage), intégrées aux specs techniques — C1, C15 · #21
+- [x] 🎓 Découverte big data : principes, technos citées par le REAC (Hive, Spark…) — #22
 - [ ] Choix de la techno big data pour les news, justifié au regard du REAC — C1, C2 🔶 · #22
 
 **2.3 Scraping news**
@@ -128,6 +129,8 @@
 - [ ] PoC minimal dans l'env Docker local : scraping → stockage → API → affichage Streamlit — C15 · #35
 - [ ] Conclusion go / no-go documentée (poursuite vers le service LLM) — C15 · #35
 
+📝 **Rapport bloc 1 (E1)** : premier jet (15 à 20 pages) à partir des docs de conception, du MCD/MPD, du seed, de l'API et du RGPD.
+
 🛑 **Fin février** : bilan de phase.
 ⏸️ **Marge** : 1re quinzaine de mars.
 
@@ -135,7 +138,8 @@
 
 ### 🧠 3. Service LLM (mi-mars–avril 2027) — E2
 - [ ] Expression de besoin reformulée : résumé des news + tendances, contraintes (budget 0 €) — C7
-- [ ] Benchmark services LLM : étudiés / écartés (+ raisons), adéquation, éco-responsabilité, contraintes, conclusion — C7
+- [ ] Veille ciblée sur les services LLM (format de `veille.md`) : sources, fiabilité, ce qui en ressort — C6
+- [ ] Tableau de bench : services en lignes, critères en colonnes (adéquation au besoin, éco-responsabilité, contraintes et prérequis, coût), services écartés + raisons, conclusion — C7
 - [ ] Paramétrage du service retenu : accès, clés, SDK, monitoring fournisseur — C8
 - [ ] Doc du service (accès, install, test, dépendances, données impliquées) — C8
 - [ ] Endpoint FastAPI de synthèse + page Streamlit "News & tendances" — C10
@@ -162,6 +166,8 @@
 - [ ] Monitoring : métriques (drift, perf), dashboard, alertes, testé en bac à sable, doc — C11
 - [ ] Chaîne de livraison continue du modèle : tests → entraînement → éval → rapport attaché à la PR — C13
 
+📝 **Rapport bloc 2 (E2 + E3)** : premier jet (15 à 20 pages) : veille, bench, paramétrage du service, modèle, chaîne MLOps.
+
 🛑 **Fin juin** : bilan de phase + décision de simplifier ou non l'audit accessibilité et le CD si la phase 5 s'annonce trop tendue.
 ⏸️ **Marge** : 1re quinzaine de juillet.
 
@@ -180,11 +186,13 @@
 - [ ] Pré-prod locale de livraison — C19
 - [ ] Doc technique app : install, archi, dépendances, exécution des tests — C17
 
+📝 **Rapport bloc 3 (E4)** : premier jet (15 à 20 pages) : conception, dev, accessibilité, CI/CD.
+
 ---
 
-### 📝 6. Rapport & soutenance (mi-août–sept 2027)
-> Le rapport s'écrit au fil de l'eau (doc de chaque brique) : ici uniquement la finalisation.
-- [ ] Rapport(s) professionnel(s) finalisé(s) (format à confirmer avec le prof)
+### 📝 6. Rapports & soutenance (août – sept. 2027)
+> Les 3 rapports sont rédigés en premier jet à la fin des phases 2, 4 et 5 : ici uniquement relecture, harmonisation et préparation de l'oral.
+- [ ] Relecture et harmonisation des 3 rapports (15 à 20 pages chacun) — **rendu fin août**
 - [ ] Démo scénarisée sur données fictives
 - [ ] Répétitions (1h30 chrono) — début septembre
 
@@ -217,7 +225,7 @@
 | C3 Agrégation / nettoyage | 2 | C13 Livraison continue modèle | 4 |
 | C4 BDD Merise + RGPD | 1, 2 | C14 Besoin, US, accessibilité | 1, 2, 5 |
 | C5 API REST données | 2 | C15 Cadre technique + PoC | 2 |
-| C6 Veille | 1 → 6 (au fil de l'eau) | C16 Agile | 1 → 6 |
+| C6 Veille | 3 | C16 Agile | 1 → 6 |
 | C7 Benchmark IA | 3 | C17 Dev app | 1, 5 |
 | C8 Paramétrage service IA | 3 | C18 CI | 1, 2 |
 | C9 API modèle | 4 | C19 CD | 5 |
