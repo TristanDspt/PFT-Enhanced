@@ -56,8 +56,10 @@ SELECT
               / (f.personal_contribution + f.employer_match) - 1) * 100
         ELSE 0
     END AS profit_pct,
-    v.last_quote_date
+    v.last_quote_date,
+    pf.portfolio_name
 FROM valued v
 INNER JOIN flows f              ON f.holding_id = v.holding_id
 INNER JOIN view_average_cost ac ON ac.holding_id = v.holding_id
+INNER JOIN portfolio pf 		ON pf.portfolio_id = v.portfolio_id
 ORDER BY v.holding_id;
