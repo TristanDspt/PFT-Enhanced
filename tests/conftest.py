@@ -10,9 +10,9 @@ from core.constants import MovementType
 def flows_df():
     """Flux fictifs : un apport de 1000 € sur le produit 1 (PEA, ptf 1)."""
     return pd.DataFrame({
-        "ptf_id":             [1],
-        "pdt_id":             [1],
-        "mvt_type_mouvement": [MovementType.APPORT],
-        "mvt_date":           [pd.Timestamp("2025-01-01")],
-        "amount":             [-1000.0],
+        "portfolio_id":  [1],
+        "holding_id":    [1],
+        "movement_type": [MovementType.APPORT],
+        "movement_date": [pd.Timestamp("2025-01-01")],
+        "amount":        [-1000.0],
     })

@@ -18,7 +18,7 @@ Constantes :
 - PORTFOLIO_TRI_TYPES / PRODUCT_TRI_TYPES : types de mouvement qui entrent dans
     le calcul du TRI. La différence (TRANSFERT seulement côté produit) est
     voulue ; ne pas harmoniser sans valider l'impact sur les TRI affichés.
-- PORTFOLIO_TO_PRODUCT_IDS : correspondance enveloppe → produits.
+- WRAPPER_GROUPS : catégories d'affichage → types d'enveloppe.
 """
 
 import pandas as pd
@@ -31,12 +31,11 @@ from core.constants import MovementType
 PORTFOLIO_TRI_TYPES = (MovementType.APPORT, MovementType.ABONDEMENT)
 PRODUCT_TRI_TYPES = (MovementType.APPORT, MovementType.ABONDEMENT, MovementType.TRANSFERT)
 
-PORTFOLIO_TO_PRODUCT_IDS = {
-    1: [1, 7],
-    2: [2, 8],
-    3: [3],
-    4: [4, 5, 6, 9],
-    6: [10, 11],
+# Regroupements d'affichage par type d'enveloppe
+WRAPPER_GROUPS = {
+    "etf": ["PEA", "CTO"],
+    "pee": ["PEE"],
+    "savings": ["LIVRET"],
 }
 
 # --------------------------------------------------------------------------------
@@ -46,89 +45,80 @@ def get_total_wealth(df: pd.DataFrame) -> float:
     Calcule la valeur totale du patrimoine (cash + titres).
 
     Args:
-        df (DataFrame): view_global_portefeuille (ou sous-ensemble filtré)
+        df (DataFrame): view_portfolio_overview (ou sous-ensemble filtré)
 
     Returns:
-        float: somme de capital_actuel sur tous les produits
+        float: somme de current_value sur toutes les lignes
     """
-    capital = df['capital_actuel'].sum()
-    return capital
+    return df['current_value'].sum()
 
 
 def get_market_perf(df: pd.DataFrame) -> dict[str, float]:
     """
-    Calcule la performance globale des marchés (hors produits cash).
+    Calcule la performance globale des marchés (hors lignes cash).
     Inclut l'abondement dans la base de calcul du pourcentage.
 
     Args:
-        df (DataFrame): view_global_portefeuille (ou sous-ensemble filtré)
+        df (DataFrame): view_portfolio_overview (ou sous-ensemble filtré)
 
     Returns:
         dict: {"euro": float, "pct": float}
     """
     # On exclut le cash (livrets, poches broker) — ils ne font pas de perf boursière
-    market_df = df.query("pdt_cash == False")
-    profit_euro = market_df['profit_euro'].sum()
+    market_df = df.query("is_cash == False")
+    profit_eur = market_df['profit_eur'].sum()
 
     # Base de calcul : effort perso + abondement employeur
-    market_invested = market_df['capital_investi'].sum()
-    employer_match = market_df['abondement_recu'].sum()
+    market_invested = market_df['invested_capital'].sum()
+    employer_match = market_df['employer_match'].sum()
     total_invested = market_invested + employer_match
 
     # Garde-fou pour éviter une division par zéro
-    profit_pct = (profit_euro / total_invested * 100) if total_invested > 0 else 0
+    profit_pct = (profit_eur / total_invested * 100) if total_invested > 0 else 0
 
-    return {"euro": profit_euro, "pct": profit_pct}
+    return {"euro": profit_eur, "pct": profit_pct}
 
 
 def get_account_totals(df: pd.DataFrame) -> dict[str, float]:
     """
-    Calcule le capital de chaque enveloppe (en euros), produits actifs uniquement.
+    Calcule le capital de chaque catégorie (en euros), lignes actives uniquement.
 
     Args:
-        df (DataFrame): view_global_portefeuille
+        df (DataFrame): view_portfolio_overview
 
     Returns:
         dict: {"etf": float, "pee": float, "savings": float}
     """
-    groups = {"etf": [1, 2], "pee": [3, 4], "savings": [6]}
-    active_df = df.query("pdt_est_actif == True")
+    active_df = df.query("is_active == True")
 
     return {
-        name: active_df.query("ptf_id in @ids")["capital_actuel"].sum()
-        for name, ids in groups.items()
+        name: active_df.query("wrapper_type in @wrappers")["current_value"].sum()
+        for name, wrappers in WRAPPER_GROUPS.items()
     }
 
 
 def get_account_weights(df: pd.DataFrame) -> dict[str, float]:
     """
-    Calcule le poids de chaque enveloppe dans le patrimoine total (en %).
+    Calcule le poids de chaque catégorie dans le patrimoine actif (en %).
 
     Args:
-        df (DataFrame): view_global_portefeuille
+        df (DataFrame): view_portfolio_overview
 
     Returns:
         dict: {"etf": float, "pee": float, "savings": float}
     """
-    # IDs des portefeuilles par catégorie
-    etf_ids = [1, 2]
-    pee_ids = [3, 4]
-    savings_ids = [6]
-
-    # Appel de la fonction dédiée pour éviter de recalculer le capital
-    active_df = df.query("pdt_est_actif == True")
+    # Appel des fonction dédiées pour éviter de recalculer
+    active_df = df.query("is_active == True")
     capital = get_total_wealth(active_df)
+    totals = get_account_totals(df)
 
-    if capital > 0:
-        # Poids = capital de l'enveloppe / capital total * 100
-        etf_weight = active_df.query("ptf_id in @etf_ids")['capital_actuel'].sum() / capital * 100
-        pee_weight = active_df.query("ptf_id in @pee_ids")['capital_actuel'].sum() / capital * 100
-        savings_weight = active_df.query("ptf_id in @savings_ids")['capital_actuel'].sum() / capital * 100
-    else:
-        # Sécurité si le patrimoine est vide (DB vide, premier lancement)
-        etf_weight = pee_weight = savings_weight = 0
-
-    return {"etf": etf_weight, "pee": pee_weight, "savings": savings_weight}
+    weights = {}
+    for name, total in totals.items():
+        if capital > 0:
+            weights[name] = total / capital * 100
+        else:
+            weights[name] = 0
+    return weights
 
 
 def get_months_count(period: str) -> int:
@@ -211,8 +201,8 @@ def get_period_df(history_df: pd.DataFrame, start_date: pd.Timestamp) -> pd.Data
     """
     # Conversion sécurisée en datetime (au cas où l'import SQL ne l'a pas fait)
     history_df = history_df.copy()
-    history_df['jour'] = pd.to_datetime(history_df['jour'])
-    period_df = history_df[history_df['jour'] >= start_date]
+    history_df['snapshot_date'] = pd.to_datetime(history_df['snapshot_date'])
+    period_df = history_df[history_df['snapshot_date'] >= start_date]
     return period_df
 
 
@@ -226,7 +216,7 @@ def get_etf_period_perf(
     Calcule la performance des ETF (PEA + CTO) sur la période sélectionnée.
     Gère les cas spéciaux "Début Mois" et "Max".
 
-    ⚠️ Si snap_start['jour'] > start_date, cela signifie que la période demandée
+    ⚠️ Si snap_start['snapshot_date'] > start_date, cela signifie que la période demandée
     remonte avant le premier mouvement — on traite alors comme "Max" (profit total).
     ⚠️ Limite connue : en mode "Début Mois", IndexError si l'historique ne contient
     aucune donnée avant le 1er du mois (voir roadmap.md, bugs mineurs).
@@ -244,37 +234,37 @@ def get_etf_period_perf(
     current_month_start = pd.Timestamp.now().replace(day=1).normalize()
 
     # Agrégation journalière des deux ETF sur la période
-    etf_period_df = (period_df.query("ptf_id in [1, 2]")
-                        .groupby('jour')[['capital_actuel', 'profit_euro', 'capital_investi']]
+    etf_period_df = (period_df.query("portfolio_id in [1, 2]")
+                        .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital']]
                         .sum()
                         .reset_index()
-                        .query("capital_investi > 1")  # filtre les jours sans position réelle
-                        .sort_values('jour'))
+                        .query("invested_capital > 1")  # filtre les jours sans position réelle
+                        .sort_values('snapshot_date'))
 
     if not etf_period_df.empty:
         snap_end = etf_period_df.iloc[-1]  # dernier jour de la période
 
         if period == "Début Mois":
             # On cherche le dernier snapshot AVANT le 1er du mois dans l'historique complet
-            snap_start = (history_df.query("ptf_id in [1, 2] and jour < @current_month_start")
-                            .groupby('jour')[['capital_actuel', 'profit_euro', 'capital_investi']]
+            snap_start = (history_df.query("portfolio_id in [1, 2] and snapshot_date < @current_month_start")
+                            .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital']]
                             .sum()
                             .reset_index()
-                            .query("capital_investi > 1")
-                            .sort_values('jour')
+                            .query("invested_capital > 1")
+                            .sort_values('snapshot_date')
                             .iloc[-1])
         else:
             snap_start = etf_period_df.iloc[0]  # premier jour de la période filtrée
 
         # Si snap_start est postérieur à start_date → la période remonte avant le 1er mouvement
         # On traite comme "Max" : profit total depuis le début
-        if period == "Max" or snap_start['jour'] > start_date:
-            perf_etf_period_euro = snap_end['profit_euro']
+        if period == "Max" or snap_start['snapshot_date'] > start_date:
+            perf_etf_period_euro = snap_end['profit_eur']
         else:
             # Variation de profit entre début et fin de période
-            perf_etf_period_euro = snap_end['profit_euro'] - snap_start['profit_euro']
+            perf_etf_period_euro = snap_end['profit_eur'] - snap_start['profit_eur']
 
-        perf_etf_period_pct = (perf_etf_period_euro / snap_end['capital_investi'] * 100) if snap_end['capital_investi'] > 0 else 0
+        perf_etf_period_pct = (perf_etf_period_euro / snap_end['invested_capital'] * 100) if snap_end['invested_capital'] > 0 else 0
     else:
         # Pas de données sur la période
         perf_etf_period_euro, perf_etf_period_pct = 0, 0
@@ -293,7 +283,7 @@ def get_portfolio_period_perf(
     Calcule la performance de chaque portefeuille sur la période sélectionnée.
     Gère les cas spéciaux "Début Mois" et "Max".
 
-    ⚠️ Si snap_start['jour'] > start_date, cela signifie que la période demandée
+    ⚠️ Si snap_start['snapshot_date'] > start_date, cela signifie que la période demandée
     remonte avant le premier mouvement — on traite alors comme "Max" (profit total).
 
     Args:
@@ -301,7 +291,7 @@ def get_portfolio_period_perf(
         period_df (DataFrame): history_df filtré sur la période
         period (str): valeur du slider
         start_date (pd.Timestamp): date de début calculée par get_start_date()
-        mapping (dict): {ptf_id: nom_affiche} — ex: {1: "PEA", 2: "CTO"}
+        mapping (dict): {portfolio_id: nom_affiche} — ex: {1: "PEA", 2: "CTO"}
 
     Returns:
         dict: {"PEA": {"euro": float, "pct": float}, "CTO": {...}, ...}
@@ -313,37 +303,37 @@ def get_portfolio_period_perf(
 
     for portfolio_id, portfolio_name in portfolios.items():
         # Agrégation journalière pour ce portefeuille sur la période
-        temp_df = (period_df.query("ptf_id == @portfolio_id")
-                    .groupby('jour')[['capital_actuel', 'profit_euro', 'capital_investi', 'abondement_recu']]
+        temp_df = (period_df.query("portfolio_id == @portfolio_id")
+                    .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital', 'employer_match']]
                     .sum()
                     .reset_index()
-                    .query("capital_investi + abondement_recu > 1")
-                    .sort_values('jour'))
+                    .query("invested_capital + employer_match > 1")
+                    .sort_values('snapshot_date'))
 
         if not temp_df.empty:
             snap_end = temp_df.iloc[-1]
 
             if period == "Début Mois":
                 # Snapshot avant le 1er du mois dans l'historique complet
-                snap_start = (history_df.query("ptf_id == @portfolio_id and jour < @current_month_start")
-                                .groupby('jour')[['capital_actuel', 'profit_euro', 'capital_investi', 'abondement_recu']]
+                snap_start = (history_df.query("portfolio_id == @portfolio_id and snapshot_date < @current_month_start")
+                                .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital', 'employer_match']]
                                 .sum()
                                 .reset_index()
-                                .query("capital_investi + abondement_recu > 1")
-                                .sort_values('jour')
+                                .query("invested_capital + employer_match > 1")
+                                .sort_values('snapshot_date')
                                 .iloc[-1])
             else:
                 snap_start = temp_df.iloc[0]
 
             # Si snap_start est postérieur à start_date → la période remonte avant le 1er mouvement
             # On traite comme "Max" : profit total depuis le début
-            if period == "Max" or snap_start['jour'] > start_date:
-                euro = snap_end['profit_euro']
+            if period == "Max" or snap_start['snapshot_date'] > start_date:
+                euro = snap_end['profit_eur']
             else:
-                euro = snap_end['profit_euro'] - snap_start['profit_euro']
+                euro = snap_end['profit_eur'] - snap_start['profit_eur']
 
             # Base = effort perso + abondement pour un calcul de ROI correct
-            base = snap_end['capital_investi'] + snap_end['abondement_recu']
+            base = snap_end['invested_capital'] + snap_end['employer_match']
             pct = (euro / base * 100) if base > 0 else 0
         else:
             euro, pct = 0, 0
@@ -370,7 +360,7 @@ def get_monthly_table_by_portfolio(
         history_df (DataFrame): view_historique_portefeuille
         contributions_df (DataFrame): view_apports_mensuels
         period (str): valeur du slider
-        portfolio_name_map (dict): {ptf_id: nom_enveloppe}
+        portfolio_name_map (dict): {portfolio_id: nom_enveloppe}
                         Les valeurs identiques permettent de regrouper plusieurs ptf sous une même colonne
 
     Returns:
@@ -386,19 +376,19 @@ def get_monthly_table_by_portfolio(
     contributions_df = contributions_df.copy()
 
     # Ajout de la colonne enveloppe pour le regroupement
-    monthly_df['Enveloppe'] = monthly_df['ptf_id'].map(portfolio_name_map)
+    monthly_df['Enveloppe'] = monthly_df['portfolio_id'].map(portfolio_name_map)
 
     # Agrégation journalière par enveloppe
-    daily_df = (monthly_df.groupby(['Enveloppe', 'jour'])
-                    .agg({'capital_actuel': 'sum', 'capital_investi': 'sum'})
+    daily_df = (monthly_df.groupby(['Enveloppe', 'snapshot_date'])
+                    .agg({'current_value': 'sum', 'invested_capital': 'sum'})
                     .reset_index())
 
     # Pivot mensuel : dernière valeur du mois par enveloppe
-    pivot_df = (daily_df.groupby(['Enveloppe', pd.Grouper(key='jour', freq='ME')])
-                .agg({'capital_actuel': 'last', 'capital_investi': 'last'})
+    pivot_df = (daily_df.groupby(['Enveloppe', pd.Grouper(key='snapshot_date', freq='ME')])
+                .agg({'current_value': 'last', 'invested_capital': 'last'})
                 .unstack(level=0))
 
-    table_df = pivot_df['capital_actuel'].copy()
+    table_df = pivot_df['current_value'].copy()
 
     # --- Calcul des colonnes de performance ---
     table_df['Total'] = table_df.sum(axis=1)
@@ -407,9 +397,9 @@ def get_monthly_table_by_portfolio(
 
     # Alignement des apports sur l'index mensuel du tableau
     # La vue SQL retourne des dates avec timezone → on la vire proprement avant le reindex
-    contributions_df['mois'] = contributions_df['mois'].apply(lambda x: pd.Timestamp(x).replace(tzinfo=None).normalize())
-    contributions_df = contributions_df.set_index('mois')
-    monthly_invested = contributions_df['injecte'].reindex(table_df.index, fill_value=0)
+    contributions_df['month_end'] = contributions_df['month_end'].apply(lambda x: pd.Timestamp(x).replace(tzinfo=None).normalize())
+    contributions_df = contributions_df.set_index('month_end')
+    monthly_invested = contributions_df['net_contribution'].reindex(table_df.index, fill_value=0)
 
     # Perf marchés = variation patrimoine - argent injecté ce mois
     table_df['Perf Marchés (€)'] = table_df['Evo Patrimoine'] - monthly_invested
@@ -487,13 +477,13 @@ def get_chart_data(
     table_buffer_df = table_buffer_df.sort_index(ascending=True)
 
     contributions_df = contributions_df.copy()
-    contributions_df = contributions_df.set_index('mois')
+    contributions_df = contributions_df.set_index('month_end')
 
     # La vue SQL retourne des dates propres (::date) — conversion simple sans timezone
     contributions_df.index = pd.to_datetime(contributions_df.index)
 
     # Cumul des apports depuis le début (toute l'histoire, pas juste la période)
-    contributions_df['cumsum'] = contributions_df['injecte'].cumsum()
+    contributions_df['cumsum'] = contributions_df['net_contribution'].cumsum()
 
     # Remplissage des mois manquants (mois sans mouvement) par forward fill
     # Nécessaire pour avoir une courbe continue même les mois sans apport
@@ -536,22 +526,22 @@ def get_period_invested(
     period_df: pd.DataFrame,
     period: str,
     start_date: pd.Timestamp,
-    product_ids: list[int],
+    holding_ids: list[int],
 ) -> float:
     """
     Calcule le capital total injecté sur une liste de produits sur la période sélectionnée.
     Gère les cas spéciaux "Début Mois" et "Max".
 
-    ⚠️ Basé sur capital_investi (cumulatif) — calcule la variation entre snap_start et snap_end.
-    Si snap_start['jour'] > start_date, la période remonte avant le 1er mouvement :
-    on traite alors comme "Max" et retourne le capital_investi total.
+    ⚠️ Basé sur invested_capital (cumulatif) — calcule la variation entre snap_start et snap_end.
+    Si snap_start['snapshot_date'] > start_date, la période remonte avant le 1er mouvement :
+    on traite alors comme "Max" et retourne le invested_capital total.
 
     Args:
         history_df (DataFrame): view_historique_portefeuille (complet, non filtré)
         period_df (DataFrame): history_df filtré sur la période
         period (str): valeur du slider
         start_date (pd.Timestamp): date de début calculée par get_start_date()
-        product_ids (list): liste des pdt_id à inclure — ex: [1, 7] pour PEA (ETF + cash)
+        holding_ids (list): liste des holding_id à inclure — ex: [1, 7] pour PEA (ETF + cash)
 
     Returns:
         float: somme du capital injecté sur les produits listés sur la période
@@ -560,36 +550,36 @@ def get_period_invested(
 
     invested = 0
 
-    for product_id in product_ids:
+    for holding_id in holding_ids:
         # Agrégation journalière pour ce produit sur la période
-        temp_df = (period_df.query("pdt_id == @product_id")
-                    .groupby('jour')[['capital_actuel', 'profit_euro', 'capital_investi', 'abondement_recu']]
+        temp_df = (period_df.query("holding_id == @holding_id")
+                    .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital', 'employer_match']]
                     .sum()
                     .reset_index()
-                    .query("capital_investi + abondement_recu > 1")
-                    .sort_values('jour'))
+                    .query("invested_capital + employer_match > 1")
+                    .sort_values('snapshot_date'))
 
         if not temp_df.empty:
             snap_end = temp_df.iloc[-1]
 
             if period == "Début Mois":
                 # Snapshot avant le 1er du mois dans l'historique complet
-                snap_start = (history_df.query("pdt_id == @product_id and jour < @current_month_start")
-                                .groupby('jour')[['capital_actuel', 'profit_euro', 'capital_investi', 'abondement_recu']]
+                snap_start = (history_df.query("holding_id == @holding_id and snapshot_date < @current_month_start")
+                                .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital', 'employer_match']]
                                 .sum()
                                 .reset_index()
-                                .query("capital_investi + abondement_recu > 1")
-                                .sort_values('jour')
+                                .query("invested_capital + employer_match > 1")
+                                .sort_values('snapshot_date')
                                 .iloc[-1])
             else:
                 snap_start = temp_df.iloc[0]
 
             # Si snap_start est postérieur à start_date → la période remonte avant le 1er mouvement
             # On traite comme "Max" : capital investi total depuis le début
-            if period == "Max" or snap_start['jour'] > start_date:
-                invested += snap_end['capital_investi']
+            if period == "Max" or snap_start['snapshot_date'] > start_date:
+                invested += snap_end['invested_capital']
             else:
-                invested += snap_end['capital_investi'] - snap_start['capital_investi']
+                invested += snap_end['invested_capital'] - snap_start['invested_capital']
 
         else:
             invested += 0
@@ -599,52 +589,51 @@ def get_period_invested(
 
 def get_net_capital(
     df: pd.DataFrame,
-    product_ids: list[int],
+    holding_ids: list[int],
     tax_rates: dict[str, float],
 ) -> dict[int, float]:
     """
-    Calcule le capital net par produit, après fiscalité sur les plus-values.
+    Calcule le capital net par ligne de détention, après fiscalité sur les plus-values.
 
-    Le taux appliqué dépend du type d'enveloppe du portefeuille du produit
-    (colonne ptf_type_enveloppe). Sans plus-value, le capital net est le
-    capital actuel brut.
+    Le taux appliqué dépend du type d'enveloppe (colonne wrapper_type).
+    Sans plus-value, le capital net est le capital actuel brut.
 
     Args:
-        df (DataFrame): view_global_portefeuille (doit contenir ptf_type_enveloppe).
-        product_ids (list): pdt_id à inclure.
-        tax_rates (dict): {type_enveloppe: taux}, taux en fraction (0.186 = 18,6 %),
+        df (DataFrame): view_portfolio_overview
+        holding_ids (list): holding_id à inclure.
+        tax_rates (dict): {wrapper_type: taux}, taux en fraction (0.186 = 18,6 %),
             ex : TAX_RATES de core.config.
 
     Returns:
-        dict: {pdt_id: capital_net}.
+        dict: {holding_id: capital_net}.
 
     Raises:
-        ValueError: Si le type d'enveloppe d'un produit n'a pas de taux dans tax_rates.
+        ValueError: Si le type d'enveloppe d'une ligne n'a pas de taux dans tax_rates.
     """
     net_capital = {}
 
-    for product_id in product_ids:
-        temp_df = df.query("pdt_id == @product_id and pdt_cash == False and pdt_est_actif == True")
+    for holding_id in holding_ids:
+        temp_df = df.query("holding_id == @holding_id and is_cash == False and is_active == True")
 
         # Produit cash ou inactif : rien à calculer
         if temp_df.empty:
-            net_capital[product_id] = 0.0
+            net_capital[holding_id] = 0.0
             continue
 
-        envelope = temp_df["ptf_type_enveloppe"].iloc[0]
+        envelope = temp_df["wrapper_type"].iloc[0]
         if envelope not in tax_rates:
             raise ValueError(
                 f"Pas de taux d'imposition pour l'enveloppe {envelope!r} "
-                f"(pdt_id={product_id}) : à ajouter dans config.yaml"
+                f"(holding_id={holding_id}) : à ajouter dans config.yaml"
             )
 
-        capital_gain = temp_df["profit_euro"].sum()
-        current_capital = temp_df["capital_actuel"].sum()
+        capital_gain = temp_df["profit_eur"].sum()
+        current_capital = temp_df["current_value"].sum()
 
         # Fiscalité uniquement si plus-value positive
         taxable_gain = max(capital_gain, 0)   # pas d'impôt sur une moins-value
         tax = taxable_gain * tax_rates[envelope]
-        net_capital[product_id] = current_capital - tax
+        net_capital[holding_id] = current_capital - tax
 
     return net_capital
 
@@ -661,7 +650,7 @@ def get_portfolio_tri(
     Args:
         df (DataFrame): view_global_portefeuille (snapshot instantané)
         flows_df (DataFrame): flux de get_tri_flows() (non filtré)
-        portfolio_ids (list): ptf_id à inclure
+        portfolio_ids (list): portfolio_id à inclure
         today (pd.Timestamp): date du flux final (défaut : aujourd'hui)
 
     Returns:
@@ -670,14 +659,14 @@ def get_portfolio_tri(
     today = today if today is not None else pd.Timestamp.today()
 
     flows = flows_df[
-        flows_df['mvt_type_mouvement'].isin(PORTFOLIO_TRI_TYPES)
-        & flows_df['ptf_id'].isin(portfolio_ids)
-    ].sort_values('mvt_date')
+        flows_df['movement_type'].isin(PORTFOLIO_TRI_TYPES)
+        & flows_df['portfolio_id'].isin(portfolio_ids)
+    ].sort_values('movement_date')
 
     amounts = flows['amount'].tolist()
-    dates = flows['mvt_date'].tolist()
+    dates = flows['movement_date'].tolist()
 
-    capital = df.query("ptf_id == @portfolio_ids")['capital_actuel'].sum()
+    capital = df.query("portfolio_id == @portfolio_ids")['current_value'].sum()
     amounts.append(capital)
     dates.append(today)
 
@@ -687,7 +676,7 @@ def get_portfolio_tri(
 def get_product_tri(
     df: pd.DataFrame,
     flows_df: pd.DataFrame,
-    product_ids: list[int],
+    holding_ids: list[int],
     today: pd.Timestamp | None = None,
 ) -> dict[int, float]:
     """
@@ -700,30 +689,30 @@ def get_product_tri(
     Args:
         df (DataFrame): view_global_portefeuille (snapshot instantané)
         flows_df (DataFrame): flux de get_tri_flows() (non filtré)
-        product_ids (list): pdt_id à inclure — ex: [4, 5, 6] pour le PEE CiC
+        holding_ids (list): holding_id à inclure — ex: [4, 5, 6] pour le PEE CiC
         today (pd.Timestamp): date du flux final (défaut : aujourd'hui)
 
     Returns:
-        dict: {pdt_id: tri_annualisé_en_%}
+        dict: {holding_id: tri_annualisé_en_%}
     """
     today = today if today is not None else pd.Timestamp.today()
     tri = {}
 
-    for product_id in product_ids:
+    for holding_id in holding_ids:
         flows = flows_df[
-            flows_df['mvt_type_mouvement'].isin(PRODUCT_TRI_TYPES)
-            & (flows_df['pdt_id'] == product_id)
-        ].sort_values('mvt_date')
+            flows_df['movement_type'].isin(PRODUCT_TRI_TYPES)
+            & (flows_df['holding_id'] == holding_id)
+        ].sort_values('movement_date')
 
         amounts = flows['amount'].tolist()
-        dates = flows['mvt_date'].tolist()
+        dates = flows['movement_date'].tolist()
 
         # Flux final : capital actuel de CE produit à la date du jour
-        capital = df.query("pdt_id == @product_id")['capital_actuel'].sum()
+        capital = df.query("holding_id == @holding_id")['current_value'].sum()
         amounts.append(capital)
         dates.append(today)
 
-        tri[product_id] = xirr(dates, amounts) * 100
+        tri[holding_id] = xirr(dates, amounts) * 100
 
     return tri
 
@@ -733,14 +722,14 @@ def get_product_period_perf(
     period_product_df: pd.DataFrame,
     period: str,
     start_date: pd.Timestamp,
-    product_ids: list[int],
+    holding_ids: list[int],
     aggregate: bool = False,
 ) -> dict[str, float] | dict[int, dict[str, float]]:
     """
     Calcule la performance de chaque produit sur la période sélectionnée.
     Gère les cas spéciaux "Début Mois" et "Max".
 
-    ⚠️ Si snap_start['jour'] > start_date, cela signifie que la période demandée
+    ⚠️ Si snap_start['snapshot_date'] > start_date, cela signifie que la période demandée
     remonte avant le premier mouvement — on traite alors comme "Max" (profit total).
 
     Args:
@@ -748,12 +737,12 @@ def get_product_period_perf(
         period_product_df (DataFrame): history_product_df filtré sur la période
         period (str): valeur du slider
         start_date (pd.Timestamp): date de début calculée par get_start_date()
-        product_ids (list): liste des pdt_id à inclure
-        aggregate (bool): si True, retourne un dict agrégé {euro, pct} au lieu du détail par pdt_id
+        holding_ids (list): liste des holding_id à inclure
+        aggregate (bool): si True, retourne un dict agrégé {euro, pct} au lieu du détail par holding_id
                             ⚠️ le % est recalculé sur la base totale, pas une moyenne des % individuels
 
     Returns:
-        dict: si aggregate=False → {pdt_id: {"euro": float, "pct": float}}
+        dict: si aggregate=False → {holding_id: {"euro": float, "pct": float}}
             si aggregate=True  → {"euro": float, "pct": float}
     """
     current_month_start = pd.Timestamp.now().replace(day=1).normalize()
@@ -761,45 +750,45 @@ def get_product_period_perf(
     perf = {}
     total_base = 0
 
-    for product_id in product_ids:
+    for holding_id in holding_ids:
         # Agrégation journalière pour ce produit sur la période
-        temp_df = (period_product_df.query("pdt_id == @product_id")
-                    .groupby('jour')[['capital_actuel', 'profit_euro', 'capital_investi', 'abondement_recu']]
+        temp_df = (period_product_df.query("holding_id == @holding_id")
+                    .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital_with_transfers', 'employer_match']]
                     .sum()
                     .reset_index()
-                    .query("capital_investi + abondement_recu > 1")
-                    .sort_values('jour'))
+                    .query("invested_capital_with_transfers + employer_match > 1")
+                    .sort_values('snapshot_date'))
 
         if not temp_df.empty:
             snap_end = temp_df.iloc[-1]
 
             if period == "Début Mois":
                 # Snapshot avant le 1er du mois dans l'historique complet
-                snap_start = (history_product_df.query("pdt_id == @product_id and jour < @current_month_start")
-                                .groupby('jour')[['capital_actuel', 'profit_euro', 'capital_investi', 'abondement_recu']]
+                snap_start = (history_product_df.query("holding_id == @holding_id and snapshot_date < @current_month_start")
+                                .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital_with_transfers', 'employer_match']]
                                 .sum()
                                 .reset_index()
-                                .query("capital_investi + abondement_recu > 1")
-                                .sort_values('jour')
+                                .query("invested_capital_with_transfers + employer_match > 1")
+                                .sort_values('snapshot_date')
                                 .iloc[-1])
             else:
                 snap_start = temp_df.iloc[0]
 
             # Si snap_start est postérieur à start_date → la période remonte avant le 1er mouvement
             # On traite comme "Max" : profit total depuis le début
-            if period == "Max" or snap_start['jour'] > start_date:
-                euro = snap_end['profit_euro']
+            if period == "Max" or snap_start['snapshot_date'] > start_date:
+                euro = snap_end['profit_eur']
             else:
-                euro = snap_end['profit_euro'] - snap_start['profit_euro']
+                euro = snap_end['profit_eur'] - snap_start['profit_eur']
 
             # Base = effort perso + abondement pour un calcul de ROI correct
-            base = snap_end['capital_investi'] + snap_end['abondement_recu']
+            base = snap_end['invested_capital_with_transfers'] + snap_end['employer_match']
             total_base += base
             pct = (euro / base * 100) if base > 0 else 0
         else:
             euro, pct = 0, 0
 
-        perf[product_id] = {"euro": euro, "pct": pct}
+        perf[holding_id] = {"euro": euro, "pct": pct}
 
     if aggregate:
         # somme euros + recalcul pct sur base totale
@@ -827,7 +816,7 @@ def get_monthly_table_by_product(
         history_df (DataFrame): view_historique_portefeuille
         contributions_df (DataFrame): view_apports_mensuels
         period (str): valeur du slider
-        product_group_map (dict): {pdt_id: nom_enveloppe}
+        product_group_map (dict): {holding_id: nom_enveloppe}
                         Les valeurs identiques permettent de regrouper plusieurs ptf sous une même colonne
 
     Returns:
@@ -843,19 +832,19 @@ def get_monthly_table_by_product(
     contributions_df = contributions_df.copy()
 
     # Ajout de la colonne enveloppe pour le regroupement
-    monthly_df['Enveloppe'] = monthly_df['pdt_id'].map(product_group_map)
+    monthly_df['Enveloppe'] = monthly_df['holding_id'].map(product_group_map)
 
     # Agrégation journalière par enveloppe
-    daily_df = (monthly_df.groupby(['Enveloppe', 'jour'])
-                        .agg({'capital_actuel': 'sum', 'capital_investi': 'sum'})
+    daily_df = (monthly_df.groupby(['Enveloppe', 'snapshot_date'])
+                        .agg({'current_value': 'sum', 'invested_capital': 'sum'})
                         .reset_index())
 
     # Pivot mensuel : dernière valeur du mois par enveloppe
-    pivot_df = (daily_df.groupby(['Enveloppe', pd.Grouper(key='jour', freq='ME')])
-                .agg({'capital_actuel': 'last', 'capital_investi': 'last'})
+    pivot_df = (daily_df.groupby(['Enveloppe', pd.Grouper(key='snapshot_date', freq='ME')])
+                .agg({'current_value': 'last', 'invested_capital': 'last'})
                 .unstack(level=0))
 
-    table_df = pivot_df['capital_actuel'].copy()
+    table_df = pivot_df['current_value'].copy()
 
     # --- Calcul des colonnes de performance ---
     table_df['Total'] = table_df.sum(axis=1)
@@ -864,9 +853,9 @@ def get_monthly_table_by_product(
 
     # Alignement des apports sur l'index mensuel du tableau
     # La vue SQL retourne des dates avec timezone → on la vire proprement avant le reindex
-    contributions_df['mois'] = contributions_df['mois'].apply(lambda x: pd.Timestamp(x).replace(tzinfo=None).normalize())
-    contributions_df = contributions_df.set_index('mois')
-    monthly_invested = contributions_df['injecte'].reindex(table_df.index, fill_value=0)
+    contributions_df['month_end'] = contributions_df['month_end'].apply(lambda x: pd.Timestamp(x).replace(tzinfo=None).normalize())
+    contributions_df = contributions_df.set_index('month_end')
+    monthly_invested = contributions_df['net_contribution'].reindex(table_df.index, fill_value=0)
 
     # Perf marchés = variation patrimoine - argent injecté ce mois
     table_df['Perf Marchés (€)'] = table_df['Evo Patrimoine'] - monthly_invested
@@ -911,5 +900,3 @@ def get_monthly_table_by_product(
     table_df.index.name = 'Mois'
 
     return table_df, table_buffer_df
-
-

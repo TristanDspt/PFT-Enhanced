@@ -18,7 +18,7 @@ from enum import StrEnum
 
 class MovementType(StrEnum):
     """
-    Types de mouvement de la table mouvement_mvt (colonne mvt_type_mouvement).
+    Types de mouvement de la table mouvement_mvt (colonne movement_type).
 
     Doit rester synchronisé avec la contrainte CHECK du schéma
     (db/schema/create_schema_v2.sql). StrEnum : chaque membre est une chaîne,
