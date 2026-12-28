@@ -26,6 +26,9 @@ def get_view(view_name, _engine):
         DataFrame: contenu complet de la vue
     """
     df = pd.read_sql(f"SELECT * FROM {view_name}", _engine)
+    # Le type date de PostgreSQL arrive en "object" : conversion pour pandas
+    if "snapshot_date" in df.columns:
+        df["snapshot_date"] = pd.to_datetime(df["snapshot_date"])
     return df
 
 

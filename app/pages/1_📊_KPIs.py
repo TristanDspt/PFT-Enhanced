@@ -70,11 +70,12 @@ st.markdown("""
 engine = db.get_engine()
 
 # Données de l'app : vues SQL + les flux pour les TRI
-df                   = db.get_view("view_global_portefeuille", engine)      # snapshot instantané
-history_df           = db.get_view("view_historique_portefeuille", engine)  # historique quotidien par ptf_id
-history_product_df   = db.get_view("view_historique_pdt", engine)           # historique quotidien par pdt_id
-contributions_df     = db.get_view("view_apports_mensuels", engine)         # flux cash mensuels
-flows_df             = db.get_tri_flows(engine)                             # mouvements d'argent (apports, abondements) pour les TRI
+df                   = db.get_view("view_portfolio_overview", engine)       # snapshot instantané
+history_df           = db.get_view("view_holding_history", engine)          # historique quotidien par holding_id (avec portfolio_id en colonne)
+contributions_df     = db.get_view("view_monthly_contributions", engine)    # flux cash mensuels
+# Un total par mois : la vue donne une ligne par détention
+contributions_df     = contributions_df.groupby('month_end', as_index=False)['net_contribution'].sum()
+flows_df             = db.get_view("view_tri_flows", engine)                # mouvements d'argent (apports, abondements) pour les TRI
 
 
 # --- 3. SIDEBAR ---
@@ -84,8 +85,9 @@ with st.sidebar:
 
     # Affichage du cash en attente sur les poches broker (alerte si > 400€ sur le PEA)
     st.subheader("💰 Cash en attente")
-    cash_pea = df.query("pdt_id == 7")['capital_actuel'].fillna(0).iloc[0]
-    cash_cto = df.query("pdt_id == 8")['capital_actuel'].fillna(0).iloc[0]
+    df_cash  = df.query("is_cash == True")
+    cash_pea = df_cash.query("wrapper_type == 'PEA'")['current_value'].sum()
+    cash_cto = df_cash.query("wrapper_type == 'CTO'")['current_value'].sum()
     st.write(f"**PEA :** `{cash_pea:,.2f} €`".replace(',', ' '))
     st.write(f"**CTO :** `{cash_cto:,.2f} €`".replace(',', ' '))
     if cash_pea > 400:
@@ -107,38 +109,43 @@ with st.sidebar:
 # --- 4. CALCULS GÉNÉRAUX (indépendants de la période) ---
 # Ces valeurs ne changent pas quand on bouge le slider
 
-capital     = logic.get_total_wealth(df)
-market_perf = logic.get_market_perf(df)
-etf_df      = df.query("ptf_id in (1, 2)")
-perf_etf    = logic.get_market_perf(etf_df)
-totals      = logic.get_account_totals(df)
-weights     = logic.get_account_weights(df)
-tri_global  = logic.get_portfolio_tri(df, flows_df, [1, 2, 3, 4])
+# Un portefeuille par ligne (df en a une par détention)
+portfolios_df = df[['portfolio_id', 'portfolio_name', 'wrapper_type']].drop_duplicates()
+# Portefeuilles investis (hors livrets), lignes closes comprises
+market_df     = portfolios_df.query("wrapper_type != 'LIVRET'")
+market_ids    = market_df['portfolio_id'].tolist()
+
+capital       = logic.get_total_wealth(df)
+market_perf   = logic.get_market_perf(df)
+totals        = logic.get_account_totals(df)
+weights       = logic.get_account_weights(df)
+tri_global    = logic.get_portfolio_tri(df, flows_df, market_ids)
 
 
 # --- 5. LOGIQUE TEMPORELLE (réactive au slider) ---
 # Ces valeurs sont recalculées à chaque changement de période
 
-start_date     = logic.get_start_date(period)
-period_df     = logic.get_period_df(history_df, start_date)
-period_product_df = logic.get_period_df(history_product_df, start_date)
-# Mapping ptf_id → nom affiché
-portfolio_name_map  = {1: "PEA", 2: "CTO", 3: "STEF"}
+start_date = logic.get_start_date(period)
+period_df  = logic.get_period_df(history_df, start_date)
+
+# Cartes du journal : seulement les portefeuilles encore actifs
+active_ids         = df.query("is_active == True")['portfolio_id']
+cards_df           = market_df.query("portfolio_id in @active_ids")
+portfolio_name_map = dict(zip(cards_df['portfolio_id'], cards_df['portfolio_name']))
 perf_portfolio     = logic.get_portfolio_period_perf(history_df, period_df, period, start_date, portfolio_name_map)
-perf_overall = logic.get_product_period_perf(history_product_df, period_product_df, period, start_date, [1,2,3,4,5,6], aggregate=True)
-perf_cic     = logic.get_product_period_perf(history_product_df, period_product_df, period, start_date, [4, 5, 6], aggregate=True)
+perf_overall       = logic.get_group_period_perf(history_df, period_df, start_date, period, market_ids)
+
+# Colonnes du tableau : PEA et CTO fusionnés en "ETF", les autres par portefeuille
+table_group_map = {}
+for portfolio_id, name, wrapper in zip(portfolios_df['portfolio_id'], portfolios_df['portfolio_name'], portfolios_df['wrapper_type']):
+    if wrapper in logic.WRAPPER_GROUPS["etf"]:
+        table_group_map[portfolio_id] = "ETF"
+    else:
+        table_group_map[portfolio_id] = name
 
 # Le tableau doit être calculé avant le graph — get_chart_data dépend de table_buffer_df
 # table_buffer_df : version avec mois de buffer, pour le calcul de perf_graph via shift(1)
-# Mapping ptf_id → enveloppe pour regrouper les lignes
-table_group_map = {
-    1: "ETF",
-    2: "ETF",
-    3: "STEF",
-    4: "CiC",
-    6: "Livrets",
-}
-table_df, table_buffer_df      = logic.get_monthly_table_by_portfolio(history_df, contributions_df, period, table_group_map)
+table_df, table_buffer_df                = logic.get_monthly_table_by_portfolio(history_df, contributions_df, period, table_group_map)
 contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, contributions_df, period)
 
 
@@ -170,29 +177,28 @@ with col3:
         help="TRI : conversion de la performance en base annuelle"
     )
 
-# DONUTS — Préparation des DataFrames filtrés par enveloppe
-etf_donut_df = df.query("ptf_id in [1, 2]").groupby('ptf_id')['capital_actuel'].sum().reset_index()
-etf_donut_df['legend_label'] = etf_donut_df['ptf_id'].map({1: "S&P 500", 2: "Gold"})
+# DONUTS — une part par portefeuille (ETF, PEE), une part par livret
+etf_wrappers = logic.WRAPPER_GROUPS["etf"]
+etf_donut_df = df.query("wrapper_type in @etf_wrappers and is_cash == False").groupby('asset_name')['current_value'].sum().reset_index()
 
-pee_donut_df = df.query("ptf_id in [3, 4]").groupby('ptf_id')['capital_actuel'].sum().reset_index()
-pee_donut_df['legend_label'] = pee_donut_df['ptf_id'].map({3: "STEF", 4: "CiC"})
+pee_donut_df = df.query("wrapper_type == 'PEE'").groupby('portfolio_name')['current_value'].sum().reset_index()
 
-savings_donut_df = df.query("pdt_id in [10, 11]").groupby('pdt_id')['capital_actuel'].sum().reset_index()
-savings_donut_df['legend_label'] = savings_donut_df['pdt_id'].map({10: "Livret A", 11: "LEP"})
+savings_donut_df = df.query("wrapper_type == 'LIVRET'").groupby('asset_name')['current_value'].sum().reset_index()
 
 # Création des 3 donuts via st_charts (même fonction, params différents)
+# Un nom absent de la palette prend une couleur par défaut de Plotly
 fig_etf = charts.make_donuts(
-    df=etf_donut_df, names='legend_label', values='capital_actuel',
+    df=etf_donut_df, names='asset_name', values='current_value',
     color_discrete_map={"S&P 500": "#822A2A", "Gold": "#D3AF37"},
     center_label="ETF", weight=weights['etf']
 )
 fig_pee = charts.make_donuts(
-    df=pee_donut_df, names='legend_label', values='capital_actuel',
-    color_discrete_map={"STEF": "#00519e", "CiC": "#018289"},
+    df=pee_donut_df, names='portfolio_name', values='current_value',
+    color_discrete_map={"STEF": "#00519e", "CiC": "#018289", "PEE": "#018289"},
     center_label="PEE", weight=weights['pee']
 )
 fig_liv = charts.make_donuts(
-    df=savings_donut_df, names='legend_label', values='capital_actuel',
+    df=savings_donut_df, names='asset_name', values='current_value',
     color_discrete_map={"Livret A": "#FF8C00", "LEP": "#540A88"},
     center_label="Livrets", weight=weights['savings']
 )
@@ -210,41 +216,26 @@ with col6:
 
 st.divider()
 
-# JOURNAL DE BORD — KPIs par enveloppe sur la période sélectionnée (réactif au slider)
+# JOURNAL DE BORD — perf globale et par portefeuille sur la période (réactif au slider)
 st.markdown(f"<h4 style='text-align: center; margin-top: -20px; margin-bottom: 15px;'>📅 Journal de bord : {period}</h4>", unsafe_allow_html=True)
 
-col1, col2, col3, col4, col5 = st.columns(5)
+# Carte globale, puis une carte par portefeuille
+global_col, *portfolio_cols = st.columns(1 + len(perf_portfolio))
 
-with col1:
+with global_col:
     st.metric(
         label="Performance Globale",
         value=f"{perf_overall['euro']:,.0f} €".replace(",", " "),
         delta=f"{perf_overall['pct']:.0f} %"
     )
-with col2:
-    st.metric(
-        label="Performance PEA",
-        value=f"{perf_portfolio['PEA']['euro']:,.0f} €".replace(",", " "),
-        delta=f"{perf_portfolio['PEA']['pct']:.0f} %"
-    )
-with col3:
-    st.metric(
-        label="Performance CTO",
-        value=f"{perf_portfolio['CTO']['euro']:,.0f} €".replace(",", " "),
-        delta=f"{perf_portfolio['CTO']['pct']:.0f} %"
-    )
-with col4:
-    st.metric(
-        label="Performance STEF",
-        value=f"{perf_portfolio['STEF']['euro']:,.0f} €".replace(",", " "),
-        delta=f"{perf_portfolio['STEF']['pct']:.0f} %"
-    )
-with col5:
-    st.metric(
-        label="Performance CiC",
-        value=f"{perf_cic['euro']:,.0f} €".replace(",", " "),
-        delta=f"{perf_cic['pct']:.0f} %"
-    )
+
+for col, (name, perf) in zip(portfolio_cols, perf_portfolio.items()):
+    with col:
+        st.metric(
+            label=f"Performance {name}",
+            value=f"{perf['euro']:,.0f} €".replace(",", " "),
+            delta=f"{perf['pct']:.0f} %"
+        )
 
 # TABLEAU MENSUEL
 # La traduction des mois en français et le formatage restent ici — c'est du pur affichage
@@ -265,11 +256,14 @@ display_df.index = display_df.index.map(lambda x: f"{french_months[x.month]} {x.
 
 # Format d'affichage complet — on filtre ensuite sur les colonnes réellement présentes
 full_format = {
-    'ETF': "{:,.2f} €", 'STEF': "{:,.2f} €", 'CiC': "{:,.2f} €",
-    'Livrets': "{:,.2f} €", 'Total': "{:,.2f} €", 'Evo Patrimoine': "{:,.2f} €",
+    'Total': "{:,.2f} €", 'Evo Patrimoine': "{:,.2f} €",
     'Perf Marchés (€)': "{:,.2f} €", 'Perf Marchés (%)': "{:,.2f} %", 'Evo 12m (€)': "{:,.0f} €",
     'Evo (%)': "{:.2f} %", 'Evo 12m (%)': "{:.1f} %"
 }
+# Une colonne en euros par enveloppe, quel que soit son nom
+for name in table_group_map.values():
+    full_format[name] = "{:,.2f} €"
+
 filtered_format = {k: v for k, v in full_format.items() if k in display_df.columns}
 
 st.dataframe(

@@ -206,14 +206,15 @@ def get_period_df(history_df: pd.DataFrame, start_date: pd.Timestamp) -> pd.Data
     return period_df
 
 
-def get_etf_period_perf(
+def get_group_period_perf(
     history_df: pd.DataFrame,
     period_df: pd.DataFrame,
     start_date: pd.Timestamp,
     period: str,
+    portfolio_ids: list[int],
 ) -> dict[str, float]:
     """
-    Calcule la performance des ETF (PEA + CTO) sur la période sélectionnée.
+    Calcule la performance cumulée d'un groupe de portefeuilles sur la période.
     Gère les cas spéciaux "Début Mois" et "Max".
 
     ⚠️ Si snap_start['snapshot_date'] > start_date, cela signifie que la période demandée
@@ -222,54 +223,58 @@ def get_etf_period_perf(
     aucune donnée avant le 1er du mois (voir roadmap.md, bugs mineurs).
 
     Args:
-        history_df (DataFrame): view_historique_portefeuille (complet, non filtré)
+        history_df (DataFrame): view_holding_history (complet, non filtré)
         period_df (DataFrame): history_df filtré sur la période
         start_date (pd.Timestamp): date de début calculée par get_start_date()
         period (str): valeur du slider
+        portfolio_ids (list): portfolio_id à additionner
 
     Returns:
         dict: {"euro": float, "pct": float}
     """
     # Utilisé pour le cas "Début Mois" : on cherche le snapshot avant le 1er du mois
     current_month_start = pd.Timestamp.now().replace(day=1).normalize()
+    columns = ['current_value', 'profit_eur', 'invested_capital', 'employer_match']
 
-    # Agrégation journalière des deux ETF sur la période
-    etf_period_df = (period_df.query("portfolio_id in [1, 2]")
-                        .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital']]
+    # Agrégation journalière des portefeuilles du groupe
+    group_df = (period_df.query("portfolio_id in @portfolio_ids")
+                    .groupby('snapshot_date')[columns]
+                    .sum()
+                    .reset_index()
+                    .query("invested_capital + employer_match > 1")  # filtre les jours sans position réelle
+                    .sort_values('snapshot_date'))
+
+    if group_df.empty:
+        # Pas de données sur la période
+        return {"euro": 0, "pct": 0}
+
+    snap_end = group_df.iloc[-1]  # dernier jour de la période
+
+    if period == "Début Mois":
+        # On cherche le dernier snapshot AVANT le 1er du mois dans l'historique complet
+        snap_start = (history_df.query("portfolio_id in @portfolio_ids and snapshot_date < @current_month_start")
+                        .groupby('snapshot_date')[columns]
                         .sum()
                         .reset_index()
-                        .query("invested_capital > 1")  # filtre les jours sans position réelle
-                        .sort_values('snapshot_date'))
-
-    if not etf_period_df.empty:
-        snap_end = etf_period_df.iloc[-1]  # dernier jour de la période
-
-        if period == "Début Mois":
-            # On cherche le dernier snapshot AVANT le 1er du mois dans l'historique complet
-            snap_start = (history_df.query("portfolio_id in [1, 2] and snapshot_date < @current_month_start")
-                            .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital']]
-                            .sum()
-                            .reset_index()
-                            .query("invested_capital > 1")
-                            .sort_values('snapshot_date')
-                            .iloc[-1])
-        else:
-            snap_start = etf_period_df.iloc[0]  # premier jour de la période filtrée
-
-        # Si snap_start est postérieur à start_date → la période remonte avant le 1er mouvement
-        # On traite comme "Max" : profit total depuis le début
-        if period == "Max" or snap_start['snapshot_date'] > start_date:
-            perf_etf_period_euro = snap_end['profit_eur']
-        else:
-            # Variation de profit entre début et fin de période
-            perf_etf_period_euro = snap_end['profit_eur'] - snap_start['profit_eur']
-
-        perf_etf_period_pct = (perf_etf_period_euro / snap_end['invested_capital'] * 100) if snap_end['invested_capital'] > 0 else 0
+                        .query("invested_capital + employer_match > 1")
+                        .sort_values('snapshot_date')
+                        .iloc[-1])
     else:
-        # Pas de données sur la période
-        perf_etf_period_euro, perf_etf_period_pct = 0, 0
+        snap_start = group_df.iloc[0]  # premier jour de la période filtrée
 
-    return {"euro": perf_etf_period_euro, "pct": perf_etf_period_pct}
+    # Si snap_start est postérieur à start_date → la période remonte avant le 1er mouvement
+    # On traite comme "Max" : profit total depuis le début
+    if period == "Max" or snap_start['snapshot_date'] > start_date:
+        euro = snap_end['profit_eur']
+    else:
+        # Variation de profit entre début et fin de période
+        euro = snap_end['profit_eur'] - snap_start['profit_eur']
+
+    # Base = effort perso + abondement
+    base = snap_end['invested_capital'] + snap_end['employer_match']
+    pct = (euro / base * 100) if base > 0 else 0
+
+    return {"euro": euro, "pct": pct}
 
 
 def get_portfolio_period_perf(
@@ -281,13 +286,9 @@ def get_portfolio_period_perf(
 ) -> dict[str, dict[str, float]]:
     """
     Calcule la performance de chaque portefeuille sur la période sélectionnée.
-    Gère les cas spéciaux "Début Mois" et "Max".
-
-    ⚠️ Si snap_start['snapshot_date'] > start_date, cela signifie que la période demandée
-    remonte avant le premier mouvement — on traite alors comme "Max" (profit total).
 
     Args:
-        history_df (DataFrame): view_historique_portefeuille (complet, non filtré)
+        history_df (DataFrame): view_holding_history (complet, non filtré)
         period_df (DataFrame): history_df filtré sur la période
         period (str): valeur du slider
         start_date (pd.Timestamp): date de début calculée par get_start_date()
@@ -296,49 +297,10 @@ def get_portfolio_period_perf(
     Returns:
         dict: {"PEA": {"euro": float, "pct": float}, "CTO": {...}, ...}
     """
-    current_month_start = pd.Timestamp.now().replace(day=1).normalize()
-
-    portfolios = mapping
     perf = {}
-
-    for portfolio_id, portfolio_name in portfolios.items():
-        # Agrégation journalière pour ce portefeuille sur la période
-        temp_df = (period_df.query("portfolio_id == @portfolio_id")
-                    .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital', 'employer_match']]
-                    .sum()
-                    .reset_index()
-                    .query("invested_capital + employer_match > 1")
-                    .sort_values('snapshot_date'))
-
-        if not temp_df.empty:
-            snap_end = temp_df.iloc[-1]
-
-            if period == "Début Mois":
-                # Snapshot avant le 1er du mois dans l'historique complet
-                snap_start = (history_df.query("portfolio_id == @portfolio_id and snapshot_date < @current_month_start")
-                                .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital', 'employer_match']]
-                                .sum()
-                                .reset_index()
-                                .query("invested_capital + employer_match > 1")
-                                .sort_values('snapshot_date')
-                                .iloc[-1])
-            else:
-                snap_start = temp_df.iloc[0]
-
-            # Si snap_start est postérieur à start_date → la période remonte avant le 1er mouvement
-            # On traite comme "Max" : profit total depuis le début
-            if period == "Max" or snap_start['snapshot_date'] > start_date:
-                euro = snap_end['profit_eur']
-            else:
-                euro = snap_end['profit_eur'] - snap_start['profit_eur']
-
-            # Base = effort perso + abondement pour un calcul de ROI correct
-            base = snap_end['invested_capital'] + snap_end['employer_match']
-            pct = (euro / base * 100) if base > 0 else 0
-        else:
-            euro, pct = 0, 0
-
-        perf[portfolio_name] = {"euro": euro, "pct": pct}
+    for portfolio_id, name in mapping.items():
+        # Un portefeuille = un groupe d'un seul élément
+        perf[name] = get_group_period_perf(history_df, period_df, start_date, period, [portfolio_id])
 
     return perf
 
