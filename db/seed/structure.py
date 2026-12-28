@@ -19,8 +19,8 @@ PORTFOLIOS = [
 ]
 
 ASSETS = [
-    {"asset_name": "ETF S&P 500", "ticker": "ESE.PA", "is_cash": False},
-    {"asset_name": "ETF Gold", "ticker": "EGLN.L", "is_cash": False},
+    {"asset_name": "S&P 500", "ticker": "ESE.PA", "is_cash": False},
+    {"asset_name": "Gold", "ticker": "EGLN.L", "is_cash": False},
     {"asset_name": "Fonds PEE Actions", "ticker": None, "is_cash": False},
     {"asset_name": "Fonds PEE Obligations", "ticker": None, "is_cash": False},
     {"asset_name": "Cash PEA", "ticker": None, "is_cash": True},
@@ -31,9 +31,9 @@ ASSETS = [
 
 # (portfolio_name, asset_name) : une ligne de détention par couple (RG4)
 HOLDINGS = [
-    ("PEA", "ETF S&P 500"),
+    ("PEA", "S&P 500"),
     ("PEA", "Cash PEA"),
-    ("CTO", "ETF Gold"),
+    ("CTO", "Gold"),
     ("CTO", "Cash CTO"),
     ("PEE", "Fonds PEE Actions"),
     ("PEE", "Fonds PEE Obligations"),

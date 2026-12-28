@@ -63,8 +63,8 @@ def build_movements(quotes: dict[str, dict[date, float]], rng: random.Random) ->
     pee_months = [date(year, 3, 1) for year in range(2023, 2027)]
     
     return (
-        generate_broker_movements("PEA", "ETF S&P 500", "Cash PEA", quotes["ETF S&P 500"], months, rng, 200, 400)
-        + generate_broker_movements("CTO", "ETF Gold", "Cash CTO", quotes["ETF Gold"], months, rng, 100, 250)
+        generate_broker_movements("PEA", "S&P 500", "Cash PEA", quotes["S&P 500"], months, rng, 200, 400)
+        + generate_broker_movements("CTO", "Gold", "Cash CTO", quotes["Gold"], months, rng, 100, 250)
         + generate_pee_movements("PEE", PEE_FUNDS, quotes, pee_months, rng)
         + generate_savings_movements("Livrets", SAVINGS_ACCOUNTS, months, rng)
     )
