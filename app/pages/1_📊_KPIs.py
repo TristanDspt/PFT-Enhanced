@@ -22,9 +22,7 @@ import app.components.database as db
 import app.components.st_charts as charts
 import app.components.st_logic as logic
 
-# --------------------------------------------------------------------------------
-
-# --- 1. CONFIGURATION PAGE ---
+# ── 1. CONFIGURATION PAGE ───────────────────────────────────────────────────────────────────────────────
 
 st.set_page_config(page_title="PFT", page_icon="🏠", layout="wide")
 
@@ -65,7 +63,7 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 
-# --- 2. CONNEXION & CHARGEMENT DES VUES SQL ---
+# ── 2. CONNEXION & CHARGEMENT DES VUES SQL ───────────────────────────────────────────────────────────────────────────
 
 engine = db.get_engine()
 
@@ -78,7 +76,7 @@ contributions_df     = contributions_df.groupby('month_end', as_index=False)['ne
 flows_df             = db.get_view("view_tri_flows", engine)                # mouvements d'argent (apports, abondements) pour les TRI
 
 
-# --- 3. SIDEBAR ---
+# ── 3. SIDEBAR ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 with st.sidebar:
     st.title("⚙️ Menu")
@@ -106,7 +104,7 @@ with st.sidebar:
     show_12m = st.toggle("12 mois roulants", value=False)
 
 
-# --- 4. CALCULS GÉNÉRAUX (indépendants de la période) ---
+# ── 4. CALCULS GÉNÉRAUX ──────────────────────────────────────────────────────────────────────────────────────────────
 # Ces valeurs ne changent pas quand on bouge le slider
 
 # Un portefeuille par ligne (df en a une par détention)
@@ -122,7 +120,7 @@ weights       = logic.get_account_weights(df)
 tri_global    = logic.get_portfolio_tri(df, flows_df, market_ids)
 
 
-# --- 5. LOGIQUE TEMPORELLE (réactive au slider) ---
+# ── 5. LOGIQUE TEMPORELLE ────────────────────────────────────────────────────────────────────────────────────────────
 # Ces valeurs sont recalculées à chaque changement de période
 
 start_date = logic.get_start_date(period)
@@ -149,7 +147,7 @@ table_df, table_buffer_df                = logic.get_monthly_table_by_portfolio(
 contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, contributions_df, period)
 
 
-# --- 6. INTERFACE GRAPHIQUE ---
+# ── 6. INTERFACE GRAPHIQUE ───────────────────────────────────────────────────────────────────────────────────────────
 
 st.markdown("<h1 style='text-align: center; margin-bottom: 0px;'>🏛️ Personnal Finance Tracker 🏛️</h1>", unsafe_allow_html=True)
 st.divider()
