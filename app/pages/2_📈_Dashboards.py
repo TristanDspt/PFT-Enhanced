@@ -26,9 +26,8 @@ import app.components.st_charts as charts
 import app.components.st_logic as logic
 from core.config import TAX_RATES
 
-# --------------------------------------------------------------------------------
+# ── 1. CONFIGURATION PAGE ───────────────────────────────────────────────────────────────────────────────
 
-# --- 1. CONFIGURATION PAGE ---
 st.set_page_config(page_title="Dashboard", page_icon="📊", layout="wide")
 
 # Centrage des métriques via CSS
@@ -57,26 +56,35 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 
-# --- 2. CONNEXION & CHARGEMENT DES VUES SQL ---
+# ── 2. CONNEXION & CHARGEMENT DES VUES SQL ─────────────────────────────────────────────────────────────────
 
 engine = db.get_engine()
 
 # Données de l'app : vues SQL + les flux pour les TRI
-df                       = db.get_view("view_global_portefeuille", engine)      # snapshot instantané
-history_df               = db.get_view("view_historique_portefeuille", engine)  # historique quotidien
-history_product_df       = db.get_view("view_historique_pdt", engine)           # historique quotidien par pdt_id
-contributions_df         = db.get_view("view_apports_mensuels", engine)         # flux cash mensuels
-contributions_product_df = db.get_view("view_apports_mensuels_pdt", engine)     # flux cash mensuels par pdt_id
-flows_df                 = db.get_tri_flows(engine)                             # mouvements d'argent (apports, abondements) pour les TRI
+df               = db.get_view("view_portfolio_overview", engine)       # snapshot instantané
+history_df       = db.get_view("view_holding_history", engine)          # historique quotidien par holding_id
+contributions_df = db.get_view("view_monthly_contributions", engine)    # flux cash mensuels par holding_id
+flows_df         = db.get_view("view_tri_flows", engine)                # mouvements d'argent pour les TRI
 
 
-# --- 3. SIDEBAR ---
+# ── 3. SIDEBAR ─────────────────────────────────────────────────────────────────────────────────────────────
 
 with st.sidebar:
     st.title("⚙️ Menu")
 
-    # Choix de l'enveloppe
-    selected_view = st.sidebar.radio("Menu", ["ETF", "PEA", "CTO", "STEF", "CiC"], label_visibility="collapsed")
+    # Onglets construits depuis la base : ETF + un par portefeuille investi actif
+    portfolios_df = df.query("wrapper_type != 'LIVRET' and is_active == True")
+    portfolios_df = portfolios_df[['portfolio_id', 'portfolio_name', 'wrapper_type']].drop_duplicates()
+    options       = ["ETF"] + portfolios_df['portfolio_name'].tolist()
+    selected_view = st.radio("Menu", options, label_visibility="collapsed")
+
+    # Le modèle d'affichage dépend du type d'enveloppe, pas du nom
+    if selected_view == "ETF":
+        selected_wrapper = "ETF"
+    else:
+        selected_row     = portfolios_df.query("portfolio_name == @selected_view").iloc[0]
+        selected_wrapper = selected_row['wrapper_type']
+        selected_id      = selected_row['portfolio_id']
 
     st.divider()
 
@@ -88,41 +96,41 @@ with st.sidebar:
         value="6 Mois"
     )
     # Toggle pour afficher les graphs détaillés sur le desh CiC
-    if selected_view == "CiC":
+    if selected_wrapper == "PEE":
         show_detail = st.toggle("Vue détaillée", value=False)
 
 
-# --- 4. LOGIQUE TEMPORELLE ---
+# ── 4. LOGIQUE TEMPORELLE ────────────────────────────────────────────────────────────────────────────────
 
 start_date = logic.get_start_date(period)
-period_df = logic.get_period_df(history_df, start_date)
-period_product_df = logic.get_period_df(history_product_df, start_date)
+period_df  = logic.get_period_df(history_df, start_date)
 
 
-# --- 5. INTERFACE GRAPHIQUE ---
+# ── 5. INTERFACE GRAPHIQUE ───────────────────────────────────────────────────────────────────────────────
 
 st.markdown("<h1 style='text-align: center;'>📊 Dashboards</h1>", unsafe_allow_html=True)
 
-match selected_view:
+match selected_wrapper:
 
 # DASH ETF
 
     case "ETF":
-        etf_df = df.query("ptf_id in (1, 2)")
-        quote_df = db.get_product_quotes(engine, 2, start_date)
-        capital = logic.get_total_wealth(etf_df)
-        perf = logic.get_market_perf(etf_df)
-        invested_capital = etf_df['capital_investi'].sum()
-        tri = logic.get_portfolio_tri(df, flows_df, [1, 2])
+        etf_wrappers = logic.WRAPPER_GROUPS["etf"]
+        etf_df       = df.query("wrapper_type in @etf_wrappers")
+        etf_ids      = etf_df['portfolio_id'].unique().tolist()
 
-        # DONUTS — Préparation des DataFrames filtrés par enveloppe
-        donut_df = df.query("ptf_id in [1, 2]").groupby('ptf_id')['capital_actuel'].sum().reset_index()
-        donut_df['legend_label'] = donut_df['ptf_id'].map({1: "S&P 500", 2: "Gold"})
+        capital          = logic.get_total_wealth(etf_df)
+        perf             = logic.get_market_perf(etf_df)
+        invested_capital = etf_df['invested_capital'].sum()
+        tri              = logic.get_portfolio_tri(df, flows_df, etf_ids)
+
+        # DONUT — une part par titre (le cash est exclu)
+        donut_df = etf_df.query("is_cash == False").groupby('asset_name')['current_value'].sum().reset_index()
 
         fig = charts.make_donuts(
-        df=donut_df, names='legend_label', values='capital_actuel',
-        color_discrete_map={"S&P 500": "#822A2A", "Gold": "#D3AF37"},
-        center_label="Poids ETF", height=194
+            df=donut_df, names='asset_name', values='current_value',
+            color_discrete_map={"S&P 500": "#822A2A", "Gold": "#D3AF37"},
+            center_label="Poids ETF", height=194
         )
 
         st.markdown("<h2 style='text-align: center;'>ETF : PEA & CTO</h2>", unsafe_allow_html=True)
@@ -162,192 +170,81 @@ match selected_view:
         # JOURNAL DE BORD — KPIs par enveloppe sur la période sélectionnée (réactif au slider)
         st.markdown(f"<h4 style='text-align: center; margin-top: -20px; margin-bottom: 15px;'>📅 Journal de bord : {period}</h4>", unsafe_allow_html=True)
     
-        portfolio_name_map = {1: "PEA", 2: "CTO"}
-        perf_portfolio = logic.get_portfolio_period_perf(history_df, period_df, period, start_date, portfolio_name_map)
-        perf_etf_period = logic.get_etf_period_perf(history_df, period_df, start_date, period)
-        invested = logic.get_period_invested(history_df, period_df, period, start_date, [1, 2, 7, 8])
+        portfolio_name_map = dict(zip(etf_df['portfolio_id'], etf_df['portfolio_name']))
+        perf_portfolio     = logic.get_portfolio_period_perf(history_df, period_df, period, start_date, portfolio_name_map)
+        perf_etf_period    = logic.get_group_period_perf(history_df, period_df, start_date, period, etf_ids)
+        invested           = logic.get_period_invested(history_df, period_df, period, start_date, etf_df['holding_id'].tolist())
 
-        col6, col7, col8, col9 = st.columns(4)
+        # Deux cartes fixes (ETF, Injecté), puis une par portefeuille
+        etf_col, invested_col, *portfolio_cols = st.columns(2 + len(perf_portfolio))
 
-        with col6:
+        with etf_col:
             st.metric(
                 label="Performance ETF",
                 value=f"{perf_etf_period['euro']:,.0f} €".replace(",", " "),
                 delta=f"{perf_etf_period['pct']:.0f} %"
             )
-        with col7:
+        with invested_col:
             st.metric(
                 label="Injecté",
                 value=f"{invested:,.0f} €".replace(",", " "),
                 help="Somme des dépots sur la periode"
             )
-        with col8:
-            st.metric(
-                label="Performance PEA",
-                value=f"{perf_portfolio['PEA']['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_portfolio['PEA']['pct']:.0f} %"
-            )
-        with col9:
-            st.metric(
-                label="Performance CTO",
-                value=f"{perf_portfolio['CTO']['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_portfolio['CTO']['pct']:.0f} %"
-            )
+        for col, (name, perf_ptf) in zip(portfolio_cols, perf_portfolio.items()):
+            with col:
+                st.metric(
+                    label=f"Performance {name}",
+                    value=f"{perf_ptf['euro']:,.0f} €".replace(",", " "),
+                    delta=f"{perf_ptf['pct']:.0f} %"
+                )
 
         # GRAPHIQUES — (réactif au slider)
 
-        # Lineplot global
-        contributions_chart_df = contributions_product_df.query("pdt_id in (7, 8)").groupby('mois')['injecte'].sum().reset_index()
-        table_group_map = {1: "PEA", 2: "CTO"}
-        table_df, table_buffer_df      = logic.get_monthly_table_by_portfolio(history_df, contributions_chart_df, period, table_group_map)
-        contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, contributions_chart_df, period)
+        # Apports mensuels des portefeuilles ETF, un total par mois
+        etf_contributions = contributions_df.query("portfolio_id in @etf_ids")
+        etf_contributions = etf_contributions.groupby('month_end', as_index=False)['net_contribution'].sum()
+
+        table_group_map                          = portfolio_name_map
+        table_df, table_buffer_df                = logic.get_monthly_table_by_portfolio(history_df, etf_contributions, period, table_group_map)
+        contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, etf_contributions, period)
 
         if period not in ("1 Mois", "15 Jours", "Début Mois"):
             fig_global = charts.make_global_chart(contributions_chart_df, capital_chart_df)
             st.plotly_chart(fig_global, width='stretch')
 
 
-# DASH PEA
+# DASH COURTIER (PEA, CTO)
 
-    case "PEA":
+    case "PEA" | "CTO":
+        ptf_df        = df.query("portfolio_id == @selected_id")
+        securities_df = ptf_df.query("is_cash == False and is_active == True").sort_values('current_value', ascending=False)
 
-        pea_df = df.query("ptf_id == 1")
-        quote_df = db.get_product_quotes(engine, 1, start_date)
-        last = quote_df.iloc[0]['cot_prix']
-        capital = logic.get_total_wealth(pea_df)
-        perf = logic.get_market_perf(pea_df)
-        invested_capital = pea_df['capital_investi'].sum()
-        net_capital = logic.get_net_capital(df, [1], TAX_RATES)
-        tri = logic.get_portfolio_tri(df, flows_df, [1])
-        tax_rate = TAX_RATES["PEA"]
+        # Cours affiché : le titre le plus lourd du portefeuille
+        main_asset = securities_df.iloc[0]
+        quote_df   = db.get_asset_quotes(engine, int(main_asset['asset_id']), start_date)
+        last       = quote_df.iloc[0]['price']
 
-        st.markdown("<h2 style='text-align: center;'>PEA : S&P 500</h2>", unsafe_allow_html=True)
+        capital          = logic.get_total_wealth(ptf_df)
+        perf             = logic.get_market_perf(ptf_df)
+        invested_capital = ptf_df['invested_capital'].sum()
+        net_capital      = logic.get_net_capital(df, securities_df['holding_id'].tolist(), TAX_RATES)
+        tri              = logic.get_portfolio_tri(df, flows_df, [selected_id])
+        tax_rate         = TAX_RATES[selected_wrapper]
+
+        st.markdown(f"<h2 style='text-align: center;'>{selected_view} : {main_asset['asset_name']}</h2>", unsafe_allow_html=True)
 
         st.metric(
             label="Dernier Cours",
             value=f"{last:,.2f} €".replace(",", " ")
         )
-    
+
         st.divider()
 
         # KPIs GÉNÉRAUX — Capital total + perfs globales (hors période)
         _, col1, col2, col3, _ = st.columns([0.5, 2, 2, 2, 0.5])
 
         with col1:
-            st.metric(
-                label="Capital Total",
-                value=f"{capital:,.0f} €".replace(",", " ")
-            )
-
-        with col2:
-            st.metric(
-                label="Performance",
-                value=f"{perf['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf['pct']:.0f} %"
-            )
-
-
-        with col3:
-            st.metric(
-                label="Performance Annualisée",
-                value=f"{tri:.1f} %",
-                help="TRI : conversion de la performance en base annuelle"
-            )
-
-        _, col4, col5, _ = st.columns([0.5, 1, 1, 0.5])
-
-        with col4:
-            st.metric(
-                label="Capital net",
-                value=f"{net_capital[1]:,.0f} €".replace(",", " "),
-                help=f"Capital net d'impots : {tax_rate * 100:.1f} %"
-            )
-        with col5:
-            st.metric(
-                label="Capital injecté",
-                value=f"{invested_capital:,.0f} €".replace(",", " ")
-            )
-
-        st.divider()
-
-        # JOURNAL DE BORD — KPIs par enveloppe sur la période sélectionnée (réactif au slider)
-        st.markdown(f"<h4 style='text-align: center; margin-top: -20px; margin-bottom: 15px;'>📅 Journal de bord : {period}</h4>", unsafe_allow_html=True)
-    
-        portfolio_name_map = {1: "PEA"}
-        perf_portfolio = logic.get_portfolio_period_perf(history_df, period_df, period, start_date, portfolio_name_map)
-        invested = logic.get_period_invested(history_df, period_df, period, start_date, [1, 7])
-        high = quote_df.iloc[0]['max']
-        low = quote_df.iloc[0]['min']
-
-        col6, col7, col8, col9 = st.columns(4)
-
-        with col6:
-            st.metric(
-                label="Performance",
-                value=f"{perf_portfolio['PEA']['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_portfolio['PEA']['pct']:.0f} %"
-            )
-        with col7:
-            st.metric(
-                label="Haut",
-                value=f"{high:,.2f} €".replace(",", " "),
-                help="Cours le plus haut sur la periode"
-            )
-        with col8:
-            st.metric(
-                label="Bas",
-                value=f"{low:,.2f} €".replace(",", " "),
-                help="Cours le plus bas sur la periode"
-            )
-        with col9:
-            st.metric(
-                label="Injecté",
-                value=f"{invested:,.0f} €".replace(",", " "),
-                help="Somme des dépots sur la periode"
-            )
-        
-        # GRAPHIQUES — (réactif au slider)
-
-        # Lineplot global
-        contributions_df = contributions_product_df.query("pdt_id == 7")
-        table_group_map = {1: "PEA"}
-        table_df, table_buffer_df      = logic.get_monthly_table_by_portfolio(history_df, contributions_df, period, table_group_map)
-        contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, contributions_df, period)
-
-        if period not in ("1 Mois", "15 Jours", "Début Mois"):
-            fig_global = charts.make_global_chart(contributions_chart_df, capital_chart_df)
-            st.plotly_chart(fig_global, width='stretch')
-
-# DASH CTO
-
-    case "CTO":
-        cto_df = df.query("ptf_id == 2")
-        quote_df = db.get_product_quotes(engine, 2, start_date)
-        last = quote_df.iloc[0]['cot_prix']
-        capital = logic.get_total_wealth(cto_df)
-        perf = logic.get_market_perf(cto_df)
-        invested_capital = cto_df['capital_investi'].sum()
-        net_capital = logic.get_net_capital(df, [2], TAX_RATES)
-        tri = logic.get_portfolio_tri(df, flows_df, [2])
-        tax_rate = TAX_RATES["CTO"]
-
-        st.markdown("<h2 style='text-align: center;'>CTO : GOLD</h2>", unsafe_allow_html=True)
-
-        st.metric(
-            label="Dernier Cours",
-            value=f"{last:,.2f} €".replace(",", " ")
-        )
-    
-        st.divider()
-
-        # KPIs GÉNÉRAUX — Capital total + perfs globales (hors période)
-        _, col1, col2, col3, _ = st.columns([0.5, 2, 2, 2, 0.5])
-
-        with col1:
-            st.metric(
-                label="Capital Total",
-                value=f"{capital:,.0f} €".replace(",", " ")
-            )
+            st.metric(label="Capital Total", value=f"{capital:,.0f} €".replace(",", " "))
         with col2:
             st.metric(
                 label="Performance",
@@ -366,215 +263,84 @@ match selected_view:
         with col4:
             st.metric(
                 label="Capital net",
-                value=f"{net_capital[2]:,.0f} €".replace(",", " "),
+                value=f"{sum(net_capital.values()):,.0f} €".replace(",", " "),
                 help=f"Capital net d'impots : {tax_rate * 100:.1f} %"
             )
         with col5:
-            st.metric(
-                label="Capital injecté",
-                value=f"{invested_capital:,.0f} €".replace(",", " ")
-            )
+            st.metric(label="Capital injecté", value=f"{invested_capital:,.0f} €".replace(",", " "))
 
         st.divider()
 
-        # JOURNAL DE BORD — KPIs par enveloppe sur la période sélectionnée (réactif au slider)
+        # JOURNAL DE BORD — sur la période sélectionnée
         st.markdown(f"<h4 style='text-align: center; margin-top: -20px; margin-bottom: 15px;'>📅 Journal de bord : {period}</h4>", unsafe_allow_html=True)
-    
-        portfolio_name_map = {2: "CTO"}
-        perf_portfolio = logic.get_portfolio_period_perf(history_df, period_df, period, start_date, portfolio_name_map)
-        invested = logic.get_period_invested(history_df, period_df, period, start_date, [2, 8])
-        high = quote_df.iloc[0]['max']
-        low = quote_df.iloc[0]['min']
+
+        portfolio_name_map = {selected_id: selected_view}
+        perf_portfolio     = logic.get_portfolio_period_perf(history_df, period_df, period, start_date, portfolio_name_map)
+        invested           = logic.get_period_invested(history_df, period_df, period, start_date, ptf_df['holding_id'].tolist())
+        high               = quote_df.iloc[0]['max']
+        low                = quote_df.iloc[0]['min']
 
         col6, col7, col8, col9 = st.columns(4)
 
         with col6:
             st.metric(
                 label="Performance",
-                value=f"{perf_portfolio['CTO']['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_portfolio['CTO']['pct']:.0f} %"
+                value=f"{perf_portfolio[selected_view]['euro']:,.0f} €".replace(",", " "),
+                delta=f"{perf_portfolio[selected_view]['pct']:.0f} %"
             )
         with col7:
-            st.metric(
-                label="Haut",
-                value=f"{high:,.2f} €".replace(",", " "),
-                help="Cours le plus haut sur la periode"
-            )
+            st.metric(label="Injecté", value=f"{invested:,.0f} €".replace(",", " "), help="Somme des dépots sur la periode")
         with col8:
-            st.metric(
-                label="Bas",
-                value=f"{low:,.2f} €".replace(",", " "),
-                help="Cours le plus bas sur la periode"
-            )
+            st.metric(label="Haut", value=f"{high:,.2f} €".replace(",", " "), help="Cours le plus haut sur la periode")
         with col9:
-            st.metric(
-                label="Injecté",
-                value=f"{invested:,.0f} €".replace(",", " "),
-                help="Somme des dépots sur la periode"
-            )
+            st.metric(label="Bas", value=f"{low:,.2f} €".replace(",", " "), help="Cours le plus bas sur la periode")
 
         # GRAPHIQUES — (réactif au slider)
+        ptf_contributions = contributions_df.query("portfolio_id == @selected_id")
+        ptf_contributions = ptf_contributions.groupby('month_end', as_index=False)['net_contribution'].sum()
 
-        # Lineplot global
-        contributions_df = contributions_product_df.query("pdt_id == 8")
-        table_group_map = {2: "CTO"}
-        table_df, table_buffer_df      = logic.get_monthly_table_by_portfolio(history_df, contributions_df, period, table_group_map)
-        contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, contributions_df, period)
+        table_df, table_buffer_df                = logic.get_monthly_table_by_portfolio(history_df, ptf_contributions, period, portfolio_name_map)
+        contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, ptf_contributions, period)
 
         if period not in ("1 Mois", "15 Jours", "Début Mois"):
             fig_global = charts.make_global_chart(contributions_chart_df, capital_chart_df)
             st.plotly_chart(fig_global, width='stretch')
 
 
-# DASH STEF
+# DASH PEE (un fonds : cours ; plusieurs fonds : détail par fonds)
 
-    case "STEF":
-        stef_df = df.query("ptf_id == 3")
-        quote_df = db.get_product_quotes(engine, 3, start_date)
-        last = quote_df.iloc[0]['cot_prix']
-        capital = logic.get_total_wealth(stef_df)
-        employer_match = stef_df["abondement_recu"].sum()
-        perf = logic.get_market_perf(stef_df)
-        invested_capital = stef_df['capital_investi'].sum()
-        net_capital = logic.get_net_capital(df, [3], TAX_RATES)
-        tri = logic.get_portfolio_tri(df, flows_df, [3])
-        tax_rate = TAX_RATES["PEE"]
+    case "PEE":
+        ptf_df   = df.query("portfolio_id == @selected_id")
+        funds_df = ptf_df.query("is_cash == False and is_active == True").sort_values('holding_id')
+        fund_ids = funds_df['holding_id'].tolist()
 
-        st.markdown("<h2 style='text-align: center;'>PEE : STEF</h2>", unsafe_allow_html=True)
+        has_detail = len(fund_ids) > 1
+        if not has_detail:
+            quote_df = db.get_asset_quotes(engine, int(funds_df.iloc[0]['asset_id']), start_date)
 
-        st.metric(
-            label="Dernier Cours",
-            value=f"{last:,.2f} €".replace(",", " ")
-        )
-    
+        capital          = logic.get_total_wealth(ptf_df)
+        employer_match   = ptf_df['employer_match'].sum()
+        perf             = logic.get_market_perf(ptf_df)
+        invested_capital = ptf_df['invested_capital'].sum()
+        net_capital      = logic.get_net_capital(df, fund_ids, TAX_RATES)
+        tri              = logic.get_portfolio_tri(df, flows_df, [selected_id])
+        tax_rate         = TAX_RATES[selected_wrapper]
+
+        st.markdown(f"<h2 style='text-align: center;'>PEE : {selected_view}</h2>", unsafe_allow_html=True)
+
+        if not has_detail:
+            st.metric(label="Dernier Cours", value=f"{quote_df.iloc[0]['price']:,.2f} €".replace(",", " "))
+
         st.divider()
 
-        # KPIs GÉNÉRAUX — Capital total + perfs globales (hors période)
-        col1, col2, col3 = st.columns(3)
+        # KPIs GÉNÉRAUX — avec plusieurs fonds, une 4e colonne pour le donut
+        if has_detail:
+            col1, col2, col3, donut_col = st.columns(4)
+        else:
+            col1, col2, col3 = st.columns(3)
 
         with col1:
-            st.metric(
-                label="Capital Total",
-                value=f"{capital:,.0f} €".replace(",", " ")
-            )
-        with col2:
-            st.metric(
-                label="Performance",
-                value=f"{perf['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf['pct']:.0f} %"
-            )
-        with col3:
-            st.metric(
-                label="Performance Annualisée",
-                value=f"{tri:.1f} %",
-                help="TRI : conversion de la performance en base annuelle"
-            )
-
-        col4, col5, col6 = st.columns(3)
-
-        with col4:
-            st.metric(
-                label="Capital net",
-                value=f"{net_capital[3]:,.0f} €".replace(",", " "),
-                help=f"Capital net d'impôts : {tax_rate * 100:.1f} %"
-            )
-        with col5:
-            st.metric(
-                label="Capital injecté",
-                value=f"{invested_capital:,.0f} €".replace(",", " ")
-            )
-        with col6:
-            st.metric(
-                label="Abondement reçu",
-                value=f"{employer_match:,.0f} €".replace(",", " ")
-            )
-
-        st.divider()
-
-        # JOURNAL DE BORD — KPIs par enveloppe sur la période sélectionnée (réactif au slider)
-        st.markdown(f"<h4 style='text-align: center; margin-top: -20px; margin-bottom: 15px;'>📅 Journal de bord : {period}</h4>", unsafe_allow_html=True)
-    
-        portfolio_name_map = {3: "STEF"}
-        perf_portfolio = logic.get_portfolio_period_perf(history_df, period_df, period, start_date, portfolio_name_map)
-        invested = logic.get_period_invested(history_df, period_df, period, start_date, [3])
-        high = quote_df.iloc[0]['max']
-        low = quote_df.iloc[0]['min']
-
-        col7, col8, col9, col10 = st.columns(4)
-
-        with col7:
-            st.metric(
-                label="Performance",
-                value=f"{perf_portfolio['STEF']['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_portfolio['STEF']['pct']:.0f} %"
-            )
-        with col8:
-            st.metric(
-                label="Injecté",
-                value=f"{invested:,.0f} €".replace(",", " "),
-                help="Somme des dépots sur la periode"
-            )
-        with col9:
-            st.metric(
-                label="Haut",
-                value=f"{high:,.2f} €".replace(",", " "),
-                help="Cours le plus haut sur la periode"
-            )
-        with col10:
-            st.metric(
-                label="Bas",
-                value=f"{low:,.2f} €".replace(",", " "),
-                help="Cours le plus bas sur la periode"
-            )
-            
-        # GRAPHIQUES — (réactif au slider)
-
-        # Lineplot global
-        contributions_df = contributions_product_df.query("pdt_id == 3")
-        table_group_map = {3: "STEF"}
-        table_df, table_buffer_df      = logic.get_monthly_table_by_portfolio(history_df, contributions_df, period, table_group_map)
-        contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, contributions_df, period)
-
-        if period not in ("1 Mois", "15 Jours", "Début Mois"):
-            fig_global = charts.make_global_chart(contributions_chart_df, capital_chart_df)
-            st.plotly_chart(fig_global, width='stretch')
-
-
-# DASH CiC
-
-    case "CiC":
-        cic_df = df.query("ptf_id == 4")
-        quote_df = db.get_product_quotes(engine, 4, start_date)
-        capital = logic.get_total_wealth(cic_df)
-        employer_match = cic_df["abondement_recu"].sum()
-        perf = logic.get_market_perf(cic_df)
-        invested_capital = cic_df['capital_investi'].sum()
-        net_capital = logic.get_net_capital(df, [4, 5, 6], TAX_RATES)
-        tri = logic.get_portfolio_tri(df, flows_df, [4])
-        tax_rate = TAX_RATES["PEE"]
-
-        # DONUTS — Préparation des DataFrames filtrés par enveloppe
-        donut_df = df.query("pdt_id in [4, 5, 6]").groupby('pdt_id')['capital_actuel'].sum().reset_index()
-        donut_df['legend_label'] = donut_df['pdt_id'].map({4: "Obligation", 5: "Equilibre", 6: "Stratégie"})
-
-        fig = charts.make_donuts(
-        df=donut_df, names='legend_label', values='capital_actuel',
-        color_discrete_map={"Obligation": "#018289", "Equilibre": "#0f228b", "Stratégie": "#fe330f"},
-        center_label="Poids CiC", height=194
-        )
-
-        st.markdown("<h2 style='text-align: center;'>PEE : CiC</h2>", unsafe_allow_html=True)
-    
-        st.divider()
-
-        # KPIs GÉNÉRAUX — Capital total + perfs globales (hors période)
-        col1, col2, col3, col4 = st.columns(4)
-
-        with col1:
-            st.metric(
-                label="Capital Total",
-                value=f"{capital:,.0f} €".replace(",", " ")
-            )
+            st.metric(label="Capital Total", value=f"{capital:,.0f} €".replace(",", " "))
             st.metric(
                 label="Capital net",
                 value=f"{sum(net_capital.values()):,.0f} €".replace(",", " "),
@@ -586,134 +352,105 @@ match selected_view:
                 value=f"{perf['euro']:,.0f} €".replace(",", " "),
                 delta=f"{perf['pct']:.0f} %"
             )
-            st.metric(
-                label="Capital injecté",
-                value=f"{invested_capital:,.0f} €".replace(",", " ")
-            )
+            st.metric(label="Capital injecté", value=f"{invested_capital:,.0f} €".replace(",", " "))
         with col3:
             st.metric(
                 label="Performance Annualisée",
                 value=f"{tri:.1f} %",
                 help="TRI : conversion de la performance en base annuelle"
             )
-            st.metric(
-                label="Abondement reçu",
-                value=f"{employer_match:,.0f} €".replace(",", " ")
-            )
+            st.metric(label="Abondement reçu", value=f"{employer_match:,.0f} €".replace(",", " "))
 
-        with col4: st.plotly_chart(fig, width='stretch', config={'displayModeBar': False})
-            
+        if has_detail:
+            fig = charts.make_donuts(
+                df=funds_df, names='asset_name', values='current_value',
+                color_discrete_map={"Obligation": "#018289", "Equilibre": "#0f228b", "Stratégie": "#fe330f"},
+                center_label=f"Poids {selected_view}", height=194
+            )
+            with donut_col:
+                st.plotly_chart(fig, width='stretch', config={'displayModeBar': False})
+
+            st.divider()
+
+            # Une colonne par fonds (hors période)
+            perf_funds_max = logic.get_product_period_perf(history_df, period_df, period='Max', start_date=None, holding_ids=fund_ids)
+            tri_funds      = logic.get_product_tri(df, flows_df, fund_ids)
+
+            for col, holding_id, name in zip(st.columns(len(fund_ids)), fund_ids, funds_df['asset_name']):
+                with col:
+                    st.metric(
+                        label=f"Performance {name}",
+                        value=f"{perf_funds_max[holding_id]['euro']:,.0f} €".replace(",", " "),
+                        delta=f"{perf_funds_max[holding_id]['pct']:.0f} %"
+                    )
+                    st.metric(label="Performance Annualisée", value=f"{tri_funds[holding_id]:.1f} %")
+
         st.divider()
 
-        # KPIs GÉNÉRAUX — Capital total + perfs globales par ENVELOPPES (hors période)
-        perf_product_max = logic.get_product_period_perf(history_product_df, period_product_df, period='Max', start_date=None, product_ids=[4, 5, 6])
-        tri_product = logic.get_product_tri(df, flows_df, [4, 5, 6])
-
-        col5, col6, col7 = st.columns(3)
-        
-        with col5:
-            st.metric(
-                label="Performance Obligation",
-                value=f"{perf_product_max[4]['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_product_max[4]['pct']:.0f} %"
-            )
-            st.metric(
-                label="Performance Annualisée",
-                value=f"{tri_product[4]:.1f} %",
-            )
-        with col6:
-            st.metric(
-                label="Performance Equilibre",
-                value=f"{perf_product_max[5]['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_product_max[5]['pct']:.0f} %"
-            )
-            st.metric(
-                label="Performance Annualisée",
-                value=f"{tri_product[5]:.1f} %",
-            )
-        with col7:
-            st.metric(
-                label="Performance Stratégie",
-                value=f"{perf_product_max[6]['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_product_max[6]['pct']:.0f} %"
-            )
-            st.metric(
-                label="Performance Annualisée",
-                value=f"{tri_product[6]:.1f} %",
-            )
-        
-        st.divider()
-
-        # JOURNAL DE BORD — KPIs par enveloppe sur la période sélectionnée (réactif au slider)
+        # JOURNAL DE BORD — sur la période sélectionnée
         st.markdown(f"<h4 style='text-align: center; margin-top: -20px; margin-bottom: 15px;'>📅 Journal de bord : {period}</h4>", unsafe_allow_html=True)
-    
-        perf_portfolio = logic.get_product_period_perf(history_product_df, period_product_df, period, start_date, [4, 5, 6], aggregate=True)
-        perf_product = logic.get_product_period_perf(history_product_df, period_product_df, period, start_date, [4, 5, 6])
 
-        col8, col9, col10, col11 = st.columns(4)
+        portfolio_name_map = {selected_id: selected_view}
+        perf_portfolio     = logic.get_portfolio_period_perf(history_df, period_df, period, start_date, portfolio_name_map)
 
-        with col8:
-            st.metric(
-                label="Performance CiC",
-                value=f"{perf_portfolio['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_portfolio['pct']:.0f} %"
-            )
-        with col9:
-            st.metric(
-                label="Performance Obligation",
-                value=f"{perf_product[4]['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_product[4]['pct']:.0f} %"
-            )
-        with col10:
-            st.metric(
-                label="Performance Equilibre",
-                value=f"{perf_product[5]['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_product[5]['pct']:.0f} %"
-            )
-        with col11:
-            st.metric(
-                label="Performance Stratégie",
-                value=f"{perf_product[6]['euro']:,.0f} €".replace(",", " "),
-                delta=f"{perf_product[6]['pct']:.0f} %"
-            )
+        if has_detail:
+            # Carte du portefeuille, puis une par fonds
+            perf_funds = logic.get_product_period_perf(history_df, period_df, period, start_date, fund_ids)
+            ptf_col, *fund_cols = st.columns(1 + len(fund_ids))
+
+            with ptf_col:
+                st.metric(
+                    label=f"Performance {selected_view}",
+                    value=f"{perf_portfolio[selected_view]['euro']:,.0f} €".replace(",", " "),
+                    delta=f"{perf_portfolio[selected_view]['pct']:.0f} %"
+                )
+            for col, holding_id, name in zip(fund_cols, fund_ids, funds_df['asset_name']):
+                with col:
+                    st.metric(
+                        label=f"Performance {name}",
+                        value=f"{perf_funds[holding_id]['euro']:,.0f} €".replace(",", " "),
+                        delta=f"{perf_funds[holding_id]['pct']:.0f} %"
+                    )
+        else:
+            invested = logic.get_period_invested(history_df, period_df, period, start_date, fund_ids)
+            col4, col5, col6, col7 = st.columns(4)
+
+            with col4:
+                st.metric(
+                    label="Performance",
+                    value=f"{perf_portfolio[selected_view]['euro']:,.0f} €".replace(",", " "),
+                    delta=f"{perf_portfolio[selected_view]['pct']:.0f} %"
+                )
+            with col5:
+                st.metric(label="Injecté", value=f"{invested:,.0f} €".replace(",", " "), help="Somme des dépots sur la periode")
+            with col6:
+                st.metric(label="Haut", value=f"{quote_df.iloc[0]['max']:,.2f} €".replace(",", " "), help="Cours le plus haut sur la periode")
+            with col7:
+                st.metric(label="Bas", value=f"{quote_df.iloc[0]['min']:,.2f} €".replace(",", " "), help="Cours le plus bas sur la periode")
 
         # GRAPHIQUES — (réactif au slider)
+        ptf_contributions = contributions_df.query("portfolio_id == @selected_id")
+        ptf_contributions = ptf_contributions.groupby('month_end', as_index=False)['net_contribution'].sum()
 
-        # Lineplot global
-        contributions_df = contributions_product_df.query("pdt_id in (4, 5, 6, 9)").groupby('mois')['injecte'].sum().reset_index()
-        table_group_map = {4: "CiC"}
-        table_df, table_buffer_df      = logic.get_monthly_table_by_portfolio(history_df, contributions_df, period, table_group_map)
-        contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, contributions_df, period)
-
-        # Lineplot detaillé
-        contributions_bond_df = contributions_product_df.query("pdt_id == 4").reset_index()
-        contributions_balanced_df = contributions_product_df.query("pdt_id == 5").reset_index()
-        contributions_strategy_df = contributions_product_df.query("pdt_id == 6").reset_index()
-
-        table_bond_df, table_buffer_bond_df = logic.get_monthly_table_by_product(history_df, contributions_bond_df, period, {4: "Obligation"})
-        table_balanced_df, table_buffer_balanced_df = logic.get_monthly_table_by_product(history_df, contributions_balanced_df, period, {5: "Equilibre"})
-        table_strategy_df, table_buffer_strategy_df = logic.get_monthly_table_by_product(history_df, contributions_strategy_df, period, {6: "Stratégie"})
-
-        chart_bond_df = table_buffer_bond_df[['Obligation', 'Evo Patrimoine', 'Perf Marchés (€)']].rename(columns={'Obligation': 'Total'})
-        chart_balanced_df = table_buffer_balanced_df[['Equilibre', 'Evo Patrimoine', 'Perf Marchés (€)']].rename(columns={'Equilibre': 'Total'})
-        chart_strategy_df = table_buffer_strategy_df[['Stratégie', 'Evo Patrimoine', 'Perf Marchés (€)']].rename(columns={'Stratégie': 'Total'})
-
-        contributions_chart_bond_df, capital_bond_df = logic.get_chart_data(chart_bond_df, contributions_bond_df, period)
-        contributions_chart_balanced_df, capital_balanced_df = logic.get_chart_data(chart_balanced_df, contributions_balanced_df, period)
-        contributions_chart_strategy_df, capital_strategy_df = logic.get_chart_data(chart_strategy_df, contributions_strategy_df, period)   
+        table_df, table_buffer_df                = logic.get_monthly_table_by_portfolio(history_df, ptf_contributions, period, portfolio_name_map)
+        contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, ptf_contributions, period)
 
         if period not in ("1 Mois", "15 Jours", "Début Mois"):
-            if not show_detail:
+            if not (has_detail and show_detail):
                 fig_global = charts.make_global_chart(contributions_chart_df, capital_chart_df)
                 st.plotly_chart(fig_global, width='stretch')
             else:
-                tab1, tab2, tab3 = st.tabs(["Obligation", "Equilibre", "Stratégie"])
-                with tab1:
-                    fig_global = charts.make_global_chart(contributions_chart_bond_df, capital_bond_df)
-                    st.plotly_chart(fig_global, width='stretch')
-                with tab2:
-                    fig_global = charts.make_global_chart(contributions_chart_balanced_df, capital_balanced_df)
-                    st.plotly_chart(fig_global, width='stretch')
-                with tab3:
-                    fig_global = charts.make_global_chart(contributions_chart_strategy_df, capital_strategy_df)
-                    st.plotly_chart(fig_global, width='stretch')
+                # Un onglet par fonds
+                for tab, holding_id, name in zip(st.tabs(funds_df['asset_name'].tolist()), fund_ids, funds_df['asset_name']):
+                    # Au niveau d'un fonds, un transfert reçu compte comme un apport
+                    fund_contributions = contributions_df.query("holding_id == @holding_id")
+                    fund_contributions = fund_contributions[['month_end', 'net_contribution_with_transfers']]
+                    fund_contributions = fund_contributions.rename(columns={'net_contribution_with_transfers': 'net_contribution'})
+
+                    _, fund_buffer_df = logic.get_monthly_table_by_product(history_df, fund_contributions, period, {holding_id: name})
+                    fund_chart_df     = fund_buffer_df[[name, 'Evo Patrimoine', 'Perf Marchés (€)']].rename(columns={name: 'Total'})
+                    fund_contrib_chart_df, fund_capital_chart_df = logic.get_chart_data(fund_chart_df, fund_contributions, period)
+
+                    with tab:
+                        fig_global = charts.make_global_chart(fund_contrib_chart_df, fund_capital_chart_df)
+                        st.plotly_chart(fig_global, width='stretch')
