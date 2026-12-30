@@ -37,7 +37,7 @@ for asset_id, product in products.items():
         else:
             df = pd.read_excel(file_path, **read_params)
 
-        df["pdt_id"] = asset_id  # On ajoute l'ID pour que la base sache de quel livret on parle
+        df["asset_id"] = asset_id  # On ajoute l'ID pour que la base sache de quel livret on parle
     else:
         print(f"Fichier {product['name']} non trouvé dans le dossier.")
         continue  # On passe au produit suivant si pas de fichier
