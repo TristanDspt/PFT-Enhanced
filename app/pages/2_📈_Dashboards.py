@@ -216,17 +216,17 @@ match selected_wrapper:
 # DASH COURTIER (PEA, CTO)
 
     case "PEA" | "CTO":
-        ptf_df        = df.query("portfolio_id == @selected_id")
-        securities_df = ptf_df.query("is_cash == False and is_active == True").sort_values('current_value', ascending=False)
+        portfolio_df        = df.query("portfolio_id == @selected_id")
+        securities_df = portfolio_df.query("is_cash == False and is_active == True").sort_values('current_value', ascending=False)
 
         # Cours affiché : le titre le plus lourd du portefeuille
         main_asset = securities_df.iloc[0]
         quote_df   = db.get_asset_quotes(engine, int(main_asset['asset_id']), start_date)
         last       = quote_df.iloc[0]['price']
 
-        capital          = logic.get_total_wealth(ptf_df)
-        perf             = logic.get_market_perf(ptf_df)
-        invested_capital = ptf_df['invested_capital'].sum()
+        capital          = logic.get_total_wealth(portfolio_df)
+        perf             = logic.get_market_perf(portfolio_df)
+        invested_capital = portfolio_df['invested_capital'].sum()
         net_capital      = logic.get_net_capital(df, securities_df['holding_id'].tolist(), TAX_RATES)
         tri              = logic.get_portfolio_tri(df, flows_df, [selected_id])
         tax_rate         = TAX_RATES[selected_wrapper]
@@ -276,7 +276,7 @@ match selected_wrapper:
 
         portfolio_name_map = {selected_id: selected_view}
         perf_portfolio     = logic.get_portfolio_period_perf(history_df, period_df, period, start_date, portfolio_name_map)
-        invested           = logic.get_period_invested(history_df, period_df, period, start_date, ptf_df['holding_id'].tolist())
+        invested           = logic.get_period_invested(history_df, period_df, period, start_date, portfolio_df['holding_id'].tolist())
         high               = quote_df.iloc[0]['max']
         low                = quote_df.iloc[0]['min']
 
@@ -310,18 +310,18 @@ match selected_wrapper:
 # DASH PEE (un fonds : cours ; plusieurs fonds : détail par fonds)
 
     case "PEE":
-        ptf_df   = df.query("portfolio_id == @selected_id")
-        funds_df = ptf_df.query("is_cash == False and is_active == True").sort_values('holding_id')
+        portfolio_df   = df.query("portfolio_id == @selected_id")
+        funds_df = portfolio_df.query("is_cash == False and is_active == True").sort_values('holding_id')
         fund_ids = funds_df['holding_id'].tolist()
 
         has_detail = len(fund_ids) > 1
         if not has_detail:
             quote_df = db.get_asset_quotes(engine, int(funds_df.iloc[0]['asset_id']), start_date)
 
-        capital          = logic.get_total_wealth(ptf_df)
-        employer_match   = ptf_df['employer_match'].sum()
-        perf             = logic.get_market_perf(ptf_df)
-        invested_capital = ptf_df['invested_capital'].sum()
+        capital          = logic.get_total_wealth(portfolio_df)
+        employer_match   = portfolio_df['employer_match'].sum()
+        perf             = logic.get_market_perf(portfolio_df)
+        invested_capital = portfolio_df['invested_capital'].sum()
         net_capital      = logic.get_net_capital(df, fund_ids, TAX_RATES)
         tri              = logic.get_portfolio_tri(df, flows_df, [selected_id])
         tax_rate         = TAX_RATES[selected_wrapper]
