@@ -17,6 +17,8 @@ settings/bank.yaml
 
 # Fichiers perso (tableur d'origine, Power BI)
 *.xlsx
+# Exception : jeu bancaire fictif de la démo
+!db/seed/bank/*.xlsx
 *.pbix
 
 # Inserts de données réelles, en attente de remplacement par le seed

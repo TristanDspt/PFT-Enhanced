@@ -8,7 +8,7 @@ Responsabilités :
 - sélection et validation de l'environnement actif (DEMO ou PROD) ;
 - détection de la racine du projet ;
 - exposition des chemins utilisés par le code (PROJECT_ROOT, DATA_RAW_DIR,
-    LOGS_DIR, DOWNLOADS_DIR, CONFIG_PATH) ;
+    LOGS_DIR, DOWNLOADS_DIR, CONFIG_PATH, BANK_CONFIG_PATH) ;
 - exposition des paramètres de connexion à la base (DB_PARAMS) ;
 - chargement et validation des paramètres métier de settings/config.yaml
     (CONFIG, TAX_RATES).
@@ -121,7 +121,15 @@ if ENVIRONMENT not in ("DEMO", "PROD"):
 PROJECT_ROOT = find_project_root()
 DATA_RAW_DIR = PROJECT_ROOT / "data" / "raw"
 LOGS_DIR = PROJECT_ROOT / "logs"
-DOWNLOADS_DIR = Path(os.getenv("DOWNLOADS_DIR") or Path.home() / "Downloads")
+# Fichiers bancaires : en DEMO, tout vient du jeu fictif versionné
+DEMO_BANK_DIR = PROJECT_ROOT / "db" / "seed" / "bank"
+
+if ENVIRONMENT == "DEMO":
+    BANK_CONFIG_PATH = DEMO_BANK_DIR / "bank.yaml"
+    DOWNLOADS_DIR = DEMO_BANK_DIR
+else:
+    BANK_CONFIG_PATH = PROJECT_ROOT / "settings" / "bank.yaml"
+    DOWNLOADS_DIR = Path(os.getenv("DOWNLOADS_DIR") or Path.home() / "Downloads")
 CONFIG_PATH = PROJECT_ROOT / "settings" / "config.yaml"
 
 # ── Base de données (.env) ────────────────────────────────────────────────────

@@ -1,0 +1,29 @@
+# Jeu fictif pour la démo : ne jamais y mettre de vraies données
+formats:
+    format_csv:
+        sep: ";"
+        header: 0
+        names: [quote_date, price]
+        usecols: [0, 1]
+        parse_dates: [quote_date]
+        dayfirst: true
+    format_xls:
+        skiprows: 2
+        names: [quote_date, price]
+        usecols: [0, 1]
+        parse_dates: [quote_date]
+        date_format: "%d/%m/%Y"
+        decimal: ","
+
+# Clé = asset_id du seed
+products:
+    3:
+        name: Fonds PEE Actions
+        keyword: EXPORT_DEMO_ACTIONS
+        type: csv
+        format: format_csv
+    4:
+        name: Fonds PEE Obligations
+        keyword: EXPORT_DEMO_OBLIG
+        type: xls
+        format: format_xls

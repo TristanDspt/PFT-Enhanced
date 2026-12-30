@@ -72,7 +72,9 @@ Le script refuse de tourner si `ENVIRONMENT` n'est pas `DEMO`. Il crée deux com
 Ces scripts **écrivent dans la base ciblée par `ENVIRONMENT`**. Vérifier l'environnement actif avant de les lancer.
 
 - Cours boursiers (yfinance) : `python -m pipelines.etl.update_price`
-- Fonds PEE (fichiers CSV / Excel téléchargés) : copier `settings/bank.example.yaml` en `settings/bank.yaml`, l'adapter, puis `python -m pipelines.etl.update_pee`
+- Fonds PEE (fichiers CSV / Excel téléchargés) : `python -m pipelines.etl.update_pee`
+  - En `DEMO` : rien à configurer, le script lit le jeu fictif de `db/seed/bank/`.
+  - En `PROD` : copier `settings/bank.example.yaml` en `settings/bank.yaml` puis l'adapter.
 
 ---
 

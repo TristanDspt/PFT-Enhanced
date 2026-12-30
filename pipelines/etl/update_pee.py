@@ -12,7 +12,7 @@ from core.utils import load_yaml
 
 engine = create_db_engine()
 
-banks = load_yaml(config.PROJECT_ROOT / "settings" / "bank.yaml", required=True)
+banks = load_yaml(config.BANK_CONFIG_PATH, required=True)
 formats = banks["formats"]
 products = banks["products"]
 

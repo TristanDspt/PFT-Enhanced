@@ -103,7 +103,8 @@ La logique est **strictement séparée** de l'affichage :
 │       ├── movements.py       ← Générateurs de mouvements (fonctions pures)
 │       ├── checks.py          ← Contrôles de cohérence (fonctions pures)
 │       ├── seed.py            ← Point d'entrée : python -m db.seed.seed
-│       └── data/quotes.csv    ← Cotations figées (versionnées)
+│       ├── data/quotes.csv    ← Cotations figées (versionnées)
+│       └── bank/              ← Jeu bancaire fictif : bank.yaml et fichiers d'import
 ├── settings/
 │   ├── bank.example.yaml      ← Modèle des réglages d'import (versionné)
 │   └── config.yaml            ← Réglages non secrets (taux fiscaux)
@@ -140,7 +141,7 @@ Toute la configuration passe par `core/config.py`.
 | :--- | :--- | :--- |
 | Secrets et paramètres de connexion | `.env` (non versionné) | identifiants PostgreSQL, environnement actif |
 | Paramètres techniques et réglementaires | `settings/config.yaml`, lu et validé par `core/config.py` | taux d'imposition par type d'enveloppe (`tax_rates` → `TAX_RATES`) |
-| Réglages personnels | `settings/bank.yaml` (non versionné) | formats des fichiers bancaires |
+| Réglages d'import | `settings/bank.yaml` en PROD (non versionné), `db/seed/bank/bank.yaml` en DEMO (versionné) | formats des fichiers bancaires |
 | Valeurs fermées partagées entre couches | `core/constants.py` (Enum) | types de mouvement |
 | Règles de calcul | modules de logique (`st_logic.py`) | types de mouvement retenus pour le TRI |
 | Données métier | base de données | portefeuilles, actifs, mouvements, cotations |
@@ -153,7 +154,7 @@ Le fichier `.env` n'est jamais versionné. Copier `.env.example` en `.env`, puis
 | :--- | :--- | :--- |
 | `ENVIRONMENT` | non (défaut `DEMO`) | Base ciblée : `DEMO` ou `PROD`. Toute autre valeur arrête l'application au démarrage. |
 | `HOST_<ENV>`, `DB_NAME_<ENV>`, `USER_<ENV>`, `PASSWORD_<ENV>`, `PORT_<ENV>` | oui, pour l'environnement actif | Paramètres de connexion PostgreSQL. |
-| `DOWNLOADS_DIR` | non | Dossier des fichiers téléchargés (défaut : dossier Téléchargements de l'utilisateur). |
+| `DOWNLOADS_DIR` | non | PROD uniquement : dossier des fichiers téléchargés (défaut : dossier Téléchargements de l'utilisateur). |
 
 ### Ce que `core/config.py` expose
 
@@ -163,13 +164,14 @@ Le fichier `.env` n'est jamais versionné. Copier `.env.example` en `.env`, puis
 | `DB_PARAMS` | Dictionnaire `host`, `db_name`, `username`, `password`, `port` (entier) |
 | `PROJECT_ROOT` | Racine du projet, détectée en remontant jusqu'au dossier contenant `requirements.txt` |
 | `DATA_RAW_DIR`, `LOGS_DIR` | Dossiers du dépôt, dérivés de `PROJECT_ROOT` |
-| `DOWNLOADS_DIR` | Dossier des fichiers téléchargés |
+| `DOWNLOADS_DIR` | Dossier des fichiers bancaires (`db/seed/bank/` en DEMO) |
+| `BANK_CONFIG_PATH` | Fichier `bank.yaml` de l'environnement actif |
 
 Une variable obligatoire absente ou vide arrête l'application au démarrage avec un message explicite, plutôt qu'à la première requête.
 
 ### Réglages personnels (`settings/`)
 
-Les réglages d'import des fonds sont dans `settings/bank.yaml`, ignoré par git. Le modèle versionné est `settings/bank.example.yaml` : le copier en `bank.yaml`, puis l'adapter.
+Les réglages d'import des fonds sont lus dans `BANK_CONFIG_PATH`. En PROD, c'est `settings/bank.yaml`, ignoré par git : copier le modèle `settings/bank.example.yaml`, puis l'adapter. En DEMO, c'est `db/seed/bank/bank.yaml`, versionné avec ses fichiers fictifs.
 
 Le fichier contient deux blocs :
 
@@ -194,7 +196,7 @@ Le lancement en module place la racine du projet dans les imports : c'est ce qui
 | Script | Rôle |
 | :--- | :--- |
 | `update_price.py` | Récupère les cours des actifs ayant un ticker (yfinance), à partir de la dernière date en base. Journal : `logs/update_price.log`. |
-| `update_pee.py` | Cherche dans `DOWNLOADS_DIR` les fichiers dont le nom contient le `keyword` de chaque produit de `settings/bank.yaml`, ne conserve que les dates absentes de la base, puis les insère. |
+| `update_pee.py` | Cherche dans `DOWNLOADS_DIR` les fichiers dont le nom contient le `keyword` de chaque produit de `bank.yaml` (`BANK_CONFIG_PATH`), ne conserve que les dates absentes de la base, puis les insère. |
 
 La page de saisie lance `update_pee.py` en sous-processus (`sys.executable -m pipelines.etl.update_pee`, depuis `PROJECT_ROOT`), donc sur la même base que celle affichée à l'écran.
 
