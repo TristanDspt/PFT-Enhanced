@@ -10,63 +10,81 @@ from sqlalchemy import text
 
 from app.components.database import get_engine
 from core import config
+from core.constants import MovementType
 
-# --------------------------------------------------------------------------------------------------------------
-
-# 0. CONFIGURATION PAGE
+# ── 1. CONFIGURATION PAGE ───────────────────────────────────────────────────────────────────────────────
 st.set_page_config(page_title="Saisie", page_icon="✍️", layout="wide")
 
-# SQL
-# 1 Connection à la DB
+
+# ── 2. SQL ──────────────────────────────────────────────────────────────────────────────────────────────
+
+# Connection à la DB
 engine = get_engine()
 
-# 2. Fonction pour charger les données (mise en cache pour la rapidité)
+# Chargement des données (mise en cache pour la rapidité)
 @st.cache_data
 def load_data():
+    """Charge les portefeuilles et les lignes de détention actives."""
     query_portfolios = """
-        SELECT ptf_id, ptf_nom_banque, ptf_type_enveloppe
-        FROM public.portefeuille_ptf
-        WHERE ptf_est_actif is TRUE
+        SELECT portfolio_id, institution_name, wrapper_type
+        FROM portfolio
+        WHERE is_active
+        ORDER BY portfolio_id
     """
     portfolios_df = pd.read_sql(query_portfolios, engine)
-    query_products = """
-        SELECT pdt_id, pdt_nom_produit, pdt_ticker, pdt_cash, ptf_id
-        FROM public.produit_financier_pdt
-        WHERE pdt_est_actif is TRUE
+
+    query_holdings = """
+        SELECT h.holding_id, h.portfolio_id, a.asset_name, a.is_cash
+        FROM holding h
+        INNER JOIN asset a ON a.asset_id = h.asset_id
+        WHERE h.is_active
+        ORDER BY h.holding_id
     """
-    products_df = pd.read_sql(query_products, engine)
-    return portfolios_df, products_df
+    holdings_df = pd.read_sql(query_holdings, engine)
 
-# 3 Appel de la fonction
-portfolio_list_df, product_list_df = load_data()
+    return portfolios_df, holdings_df
 
-# --------------------------------------------------------------------------------------------------------------
+portfolio_list_df, holding_list_df = load_data()
 
-# CREATION DES LISTE DEROULANTES
-# Création de df
-cash_products_df = product_list_df[product_list_df['pdt_cash'] == True].copy()
-cash_products_df = cash_products_df.merge(portfolio_list_df[['ptf_id', 'ptf_nom_banque']], on='ptf_id')
-cash_products_df['cash_label'] = cash_products_df['ptf_nom_banque'] + " - " + cash_products_df['pdt_nom_produit']
 
-securities_portfolios_df = portfolio_list_df[portfolio_list_df['ptf_type_enveloppe'] != 'Livrets'].copy()
-securities_portfolios_df['securities_label'] = securities_portfolios_df['ptf_nom_banque'] + " - " + securities_portfolios_df['ptf_type_enveloppe']
+# ── 3. CREATION DES LISTE DEROULANTES ──────────────────────────────────────────────────────────────────────
 
-# Listes dynamiques
-cash_account_options = cash_products_df['cash_label'].tolist()
+# Poches cash : une par portefeuille qui en possède une
+cash_holdings_df = holding_list_df[holding_list_df['is_cash']]
+# L'établissement est sur portfolio : jointure pour construire le libellé
+cash_holdings_df = cash_holdings_df.merge(portfolio_list_df[['portfolio_id', 'institution_name']], on='portfolio_id')
+cash_holdings_df['cash_label'] = cash_holdings_df['institution_name'] + " - " + cash_holdings_df['asset_name']
+
+# Enveloppes d'investissement : les livrets n'ont pas de titres à saisir
+securities_portfolios_df = portfolio_list_df[portfolio_list_df['wrapper_type'] != 'LIVRET'].copy()
+securities_portfolios_df['securities_label'] = securities_portfolios_df['institution_name'] + " - " + securities_portfolios_df['wrapper_type']
+
+# Options des menus déroulants
+cash_account_options       = cash_holdings_df['cash_label'].tolist()
 securities_account_options = securities_portfolios_df['securities_label'].tolist()
 
-# Listes fixes
-cash_types = ["Dépôt", "Retrait", "Ajustement", "Intérêts"]
+# Types de mouvement proposés (libellés affichés, convertis en codes BDD à l'enregistrement)
+cash_types       = ["Dépôt", "Retrait", "Ajustement", "Intérêts"]
 securities_types = ["Achat", "Vente", "Ajustement", "Abondement", "Dividende"]
 
-# --------------------------------------------------------------------------------------------------------------
+# Libellé affiché -> code enregistré en base
+MOVEMENT_CODES = {
+    "Dépôt": MovementType.APPORT, "Retrait": MovementType.RETRAIT, "Intérêts": MovementType.INTERET,
+    "Achat": MovementType.ACHAT, "Vente": MovementType.VENTE, "Ajustement": MovementType.AJUSTEMENT,
+    "Abondement": MovementType.ABONDEMENT, "Dividende": MovementType.DIVIDENDE,
+}
 
-# BLOC TITRE
+
+# ── 4. BLOC TITRE ───────────────────────────────────────────────────────────────────────────────────────────
+
 #st.markdown("<h1 style='text-align: center; margin-bottom: 40px;'>🏛️ Personnal Finance Tracker 🏛️</h1>", unsafe_allow_html=True)
 st.markdown("<h1 style='text-align: center;'>✍️ Saisie</h2>", unsafe_allow_html=True)
-st.divider() # Un petit trait pour séparer proprement
 
-# MENU
+st.divider()
+
+
+# ── 5. MENU ─────────────────────────────────────────────────────────────────────────────────────────────────
+
 with st.sidebar:
     st.title("⚙️ Menu")
 
@@ -95,18 +113,20 @@ with st.sidebar:
         st.rerun()
     st.caption("⚠️ Télécharger CSV avant MAJ")
 
-# CASH
+
+# ── 6. CASH ───────────────────────────────────────────────────────────────────────────────
+
 if selected_view == "💸 Flux Cash":
 
     # Ligne 1
     col1, col2, col3 = st.columns([0.5, 2, 0.5])
     with col2:
         selected_cash_account = st.selectbox("Compte", cash_account_options)
-        # On récupère tout d'un coup
-        selection = cash_products_df[cash_products_df['cash_label'] == selected_cash_account].iloc[0]
-        product_id = selection['pdt_id'] 
-        portfolio_id = selection['ptf_id'] # Utile pour les frais/banque plus tard
-        product_name = selection['pdt_nom_produit'] # Pour l'affichage popup
+        # On récupère tout d'un coup 
+        selection    = cash_holdings_df[cash_holdings_df['cash_label'] == selected_cash_account].iloc[0]
+        holding_id   = selection['holding_id']
+        portfolio_id = selection['portfolio_id'] # Utile pour les frais/banque plus tard
+        product_name = selection['asset_name'] # Pour l'affichage popup
 
     # Ligne 2
     col4, col5, col6 = st.columns(3)
@@ -126,20 +146,21 @@ if selected_view == "💸 Flux Cash":
     price = 1
     fees = 0
 
-# ACTIONS        
+
+# ── 7. ACTIONS ───────────────────────────────────────────────────────────────────────────────       
+
 elif selected_view == "📈 Titres":
 
     # Ligne 1
     col1, col2, col3 = st.columns(3)
     with col1:
         selected_account = st.selectbox("Enveloppe", securities_account_options)
-        portfolio_id = securities_portfolios_df[securities_portfolios_df['securities_label'] == selected_account]['ptf_id'].values[0]
+        portfolio_id = securities_portfolios_df[securities_portfolios_df['securities_label'] == selected_account]['portfolio_id'].values[0]
         
     with col2:
-        portfolio_products_df = product_list_df[(product_list_df['ptf_id'] == portfolio_id) & (product_list_df['pdt_cash'] == False)]
-        product_name = st.selectbox("Placement", portfolio_products_df['pdt_nom_produit'].tolist())
-        # On récupère l'id 
-        product_id = portfolio_products_df[portfolio_products_df['pdt_nom_produit'] == product_name]['pdt_id'].values[0]
+        portfolio_holdings_df = holding_list_df[(holding_list_df['portfolio_id'] == portfolio_id) & (~holding_list_df['is_cash'])]
+        product_name = st.selectbox("Placement", portfolio_holdings_df['asset_name'].tolist())
+        holding_id   = portfolio_holdings_df[portfolio_holdings_df['asset_name'] == product_name]['holding_id'].values[0]
         
     with col3:
         movement_type = st.selectbox("Type", securities_types)
@@ -170,20 +191,15 @@ elif selected_view == "📈 Titres":
             st.error("⚠️ Frais invalide")
             fees = None
 
-# --------------------------------------------------------------------------------------------------------------
 
-# AJOUT EN BASE
+# ── 8. AJOUT EN BASE ───────────────────────────────────────────────────────────────────────────────
 
 # POP UP DE CONFIRMATION
 @st.dialog("Confirmer l'opération") # crée la popup
-def confirm_operation(target_product_id, op_date, quantity, op_fees, op_type, op_price, category, op_product_name, cash_product_id=None):
+def confirm_operation(target_holding_id, op_date, quantity, op_fees, op_type, op_price, category, op_product_name, cash_holding_id=None):
     # Gestion de la syntaxe "réelle vs DB"
-    if op_type == "Dépôt":
-        db_type = "APPORT"
-    elif op_type == "Intérêts":
-        db_type = "INTERET"
-    else:
-        db_type = str(op_type).upper()
+    db_type = MOVEMENT_CODES[op_type]
+
     # Gestion des ventes / retrait à passer en négatif
     if op_type in ["Vente", "Retrait"]:
         # On force le négatif quoi qu'il arrive
@@ -216,48 +232,40 @@ def confirm_operation(target_product_id, op_date, quantity, op_fees, op_type, op
     st.divider()
 
     if st.button("Valider ✅", width='stretch', type='primary'):
-        # Connection à la DB
+        insert_query = text("""
+            INSERT INTO movement
+                (holding_id, movement_date, movement_type, quantity, unit_price, fees)
+            VALUES
+                (:holding_id, :movement_date, :movement_type, :quantity, :unit_price, :fees)
+        """)
+
+        # Une seule transaction : le mouvement et son miroir passent ensemble ou pas du tout
         with engine.begin() as conn:
-        
-            # On crée la requête SQL
-            security_query = text("""
-                INSERT INTO public.mouvement_mvt
-                    (pdt_id, mvt_date, mvt_nb_parts, mvt_frais, mvt_type_mouvement, mvt_prix)
-                VALUES
-                    (:pdt_id, :mvt_date, :nb_parts, :frais, :type_mvt, :prix)
-            """)
-            conn.execute(security_query, {
-                "pdt_id": target_product_id, "mvt_date": op_date, "nb_parts": signed_quantity,
-                "frais": op_fees, "type_mvt": db_type, "prix": op_price,
+            conn.execute(insert_query, {
+                "holding_id": int(target_holding_id), "movement_date": op_date, "movement_type": db_type,
+                "quantity": signed_quantity, "unit_price": op_price, "fees": op_fees,
             })
 
-            # Cas spécifique pour les achat vente passage de l'argent de ou vers la poche cash
-            if cash_product_id:
-                # 1. Calcul du montant net (le cash qui bouge réellement)
-                security_amount = (quantity * op_price)
-                
+            # Titres avec poche cash : mouvement miroir de l'argent
+            if cash_holding_id is not None:
+                security_amount = quantity * op_price
+
                 if op_type == "Achat":
                     cash_amount = -(security_amount + op_fees)
-                    cash_type = "RETRAIT_MIROIR"
+                    cash_type = MovementType.RETRAIT_MIROIR
                 elif op_type == "Vente":
-                    cash_amount = (security_amount - op_fees)
-                    cash_type = "APPORT"
+                    cash_amount = security_amount - op_fees
+                    cash_type = MovementType.APPORT
                 else:
-                    # Pour Ajustement ou Dividende, à toi de voir la logique
-                    cash_amount = security_amount 
-                    cash_type = "AJUSTEMENT"
+                    cash_amount = security_amount
+                    cash_type = MovementType.AJUSTEMENT
 
-                # 2. Requête miroir
-                cash_query = text("""
-                    INSERT INTO public.mouvement_mvt
-                        (pdt_id, mvt_date, mvt_nb_parts, mvt_frais, mvt_type_mouvement, mvt_prix)
-                    VALUES
-                        (:pdt_id, :mvt_date, :nb_parts, 0, :type_mvt, 1)
-                """)
-                conn.execute(cash_query, {
-                    "pdt_id": cash_product_id, "mvt_date": op_date,
-                    "nb_parts": cash_amount, "type_mvt": cash_type,
-                })
+                # La base refuse les mouvements à 0 (ex : ajustement de parts sans prix)
+                if cash_amount != 0:
+                    conn.execute(insert_query, {
+                        "holding_id": int(cash_holding_id), "movement_date": op_date, "movement_type": cash_type,
+                        "quantity": cash_amount, "unit_price": 1, "fees": 0,
+                    })
 
         st.cache_data.clear()
         st.success("🚀 Données envoyées !")
@@ -266,23 +274,24 @@ def confirm_operation(target_product_id, op_date, quantity, op_fees, op_type, op
 
 st.divider()
 
+
 # BOUTON ET ACTIVATION
 
 _, col_btn, _ = st.columns(3)
 with col_btn:
     if st.button("Enregistrer l'opération 💾", width='stretch'):
-        # 1. Initialisation par défaut (pour le Cash)
+        # Par défaut pas de miroir (flux cash)
         mirror_cash_id = None
-        
-        # 2. Logique spécifique aux Actions (Miroir + Frais)
-        if selected_view == "📈 Titres":
-            # On trouve l'ID de la poche cash
-            mirror_cash_id = product_list_df[(product_list_df['ptf_id'] == portfolio_id) & (product_list_df['pdt_cash'] == True)]['pdt_id'].values[0]
 
-        # 3. Appel de la fonction (mvt_frais sera soit 0 (Cash), soit le calcul ci-dessus)
-        if None not in (shares, price, fees):
+        if selected_view == "📈 Titres":
+            # Poche cash du portefeuille, None s'il n'en a pas (PEE)
+            cash_ids       = holding_list_df[(holding_list_df['portfolio_id'] == portfolio_id) & (holding_list_df['is_cash'])]['holding_id']
+            mirror_cash_id = next(iter(cash_ids), None)
+
+        # Appel de la fonction (mvt_frais sera soit 0 (Cash), soit le calcul ci-dessus)
+        if None not in (shares, price, fees) and shares != 0:
             confirm_operation(
-                product_id, 
+                holding_id, 
                 movement_date, 
                 shares, 
                 fees, 
