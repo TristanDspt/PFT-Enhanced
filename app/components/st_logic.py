@@ -193,7 +193,7 @@ def get_period_df(history_df: pd.DataFrame, start_date: pd.Timestamp) -> pd.Data
     Filtre history_df sur la période sélectionnée.
 
     Args:
-        history_df (DataFrame): view_historique_portefeuille
+        history_df (DataFrame): view_holding_history
         start_date (pd.Timestamp): date de début calculée par get_start_date()
 
     Returns:
@@ -319,8 +319,8 @@ def get_monthly_table_by_portfolio(
                             (trié croissant, 1er mois conservé pour le shift(1) de perf_graph)
 
     Args:
-        history_df (DataFrame): view_historique_portefeuille
-        contributions_df (DataFrame): view_apports_mensuels
+        history_df (DataFrame): view_holding_history
+        contributions_df (DataFrame): view_monthly_contributions
         period (str): valeur du slider
         portfolio_name_map (dict): {portfolio_id: nom_enveloppe}
                         Les valeurs identiques permettent de regrouper plusieurs ptf sous une même colonne
@@ -423,7 +423,7 @@ def get_chart_data(
 
     Args:
         table_buffer_df (DataFrame): résultat de get_monthly_table_by_portfolio()[1] — trié croissant avec buffer
-        contributions_df (DataFrame): view_apports_mensuels brut (avec colonne 'mois')
+        contributions_df (DataFrame): view_monthly_contributions brut (avec colonne 'month_end')
         period (str): valeur du slider
 
     Returns:
@@ -499,7 +499,7 @@ def get_period_invested(
     on traite alors comme "Max" et retourne le invested_capital total.
 
     Args:
-        history_df (DataFrame): view_historique_portefeuille (complet, non filtré)
+        history_df (DataFrame): view_holding_history (complet, non filtré)
         period_df (DataFrame): history_df filtré sur la période
         period (str): valeur du slider
         start_date (pd.Timestamp): date de début calculée par get_start_date()
@@ -610,8 +610,8 @@ def get_portfolio_tri(
     Calcule le TRI (XIRR) annualisé d'une ou plusieurs enveloppes.
 
     Args:
-        df (DataFrame): view_global_portefeuille (snapshot instantané)
-        flows_df (DataFrame): flux de get_tri_flows() (non filtré)
+        df (DataFrame): view_portfolio_overview (snapshot instantané)
+        flows_df (DataFrame): flux de view_tri_flows (non filtré)
         portfolio_ids (list): portfolio_id à inclure
         today (pd.Timestamp): date du flux final (défaut : aujourd'hui)
 
@@ -649,8 +649,8 @@ def get_product_tri(
     ne sont pas agrégés entre eux.
 
     Args:
-        df (DataFrame): view_global_portefeuille (snapshot instantané)
-        flows_df (DataFrame): flux de get_tri_flows() (non filtré)
+        df (DataFrame): view_portfolio_overview (snapshot instantané)
+        flows_df (DataFrame): flux de view_tri_flows (non filtré)
         holding_ids (list): holding_id à inclure — ex: [4, 5, 6] pour le PEE CiC
         today (pd.Timestamp): date du flux final (défaut : aujourd'hui)
 
@@ -695,7 +695,7 @@ def get_product_period_perf(
     remonte avant le premier mouvement — on traite alors comme "Max" (profit total).
 
     Args:
-        history_product_df (DataFrame): view_historique_portefeuille_pdt (complet, non filtré)
+        history_product_df (DataFrame): view_holding_history (complet, non filtré)
         period_product_df (DataFrame): history_product_df filtré sur la période
         period (str): valeur du slider
         start_date (pd.Timestamp): date de début calculée par get_start_date()
@@ -775,8 +775,8 @@ def get_monthly_table_by_product(
                             (trié croissant, 1er mois conservé pour le shift(1) de perf_graph)
 
     Args:
-        history_df (DataFrame): view_historique_portefeuille
-        contributions_df (DataFrame): view_apports_mensuels
+        history_df (DataFrame): view_holding_history
+        contributions_df (DataFrame): view_monthly_contributions
         period (str): valeur du slider
         product_group_map (dict): {holding_id: nom_enveloppe}
                         Les valeurs identiques permettent de regrouper plusieurs ptf sous une même colonne

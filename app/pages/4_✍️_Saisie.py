@@ -288,7 +288,7 @@ with col_btn:
             cash_ids       = holding_list_df[(holding_list_df['portfolio_id'] == portfolio_id) & (holding_list_df['is_cash'])]['holding_id']
             mirror_cash_id = next(iter(cash_ids), None)
 
-        # Appel de la fonction (mvt_frais sera soit 0 (Cash), soit le calcul ci-dessus)
+        # Appel de la fonction (fees sera soit 0 (Cash), soit le calcul ci-dessus)
         if None not in (shares, price, fees) and shares != 0:
             confirm_operation(
                 holding_id, 

@@ -19,7 +19,7 @@ def get_view(view_name, _engine):
     Charge une vue SQL complète en DataFrame et la met en cache.
     
     Args:
-        view_name (str): nom de la vue SQL (ex: "view_global_portefeuille")
+        view_name (str): nom de la vue SQL (ex: "view_portfolio_overview")
         _engine: connexion SQLAlchemy (préfixe _ pour exclure du cache Streamlit)
     
     Returns:
