@@ -8,19 +8,19 @@ formats:
     format_csv:
         sep: ";"
         header: 0
-        names: [cot_date, cot_prix]
+        names: [quote_date, price]
         usecols: [0, 1]
         parse_dates: [cot_date]
         dayfirst: true
     format_xls:
         skiprows: 2
-        names: [cot_date, cot_prix]
+        names: [quote_date, price]
         usecols: [0, 1]
         parse_dates: [cot_date]
         date_format: "%d/%m/%Y"
         decimal: ","
 
-# Une entrée par produit, clé = pdt_id en base (entier, sans guillemets)
+# Une entrée par produit, clé = asset_id en base (entier, sans guillemets)
 # keyword : texte présent dans le nom du fichier téléchargé
 # type    : csv ou xls
 # format  : nom d'une entrée de "formats"
