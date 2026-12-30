@@ -35,9 +35,9 @@ def make_donuts(df, names, values, color_discrete_map, center_label, rotation=No
     Utilisé dans Home.py (poids global) et Dashboards.py (répartition interne).
 
     Args:
-        df (DataFrame): données filtrées pour ce donut (ex: df.query("ptf_id in [1, 2]"))
+        df (DataFrame): données filtrées pour ce donut (ex: df.query("portfolio_id in [1, 2]"))
         names (str): nom de la colonne utilisée pour les labels (ex: 'legend_label')
-        values (str): nom de la colonne utilisée pour les valeurs (ex: 'capital_actuel')
+        values (str): nom de la colonne utilisée pour les valeurs (ex: 'current_value')
         color_discrete_map (dict): mapping label → couleur hex (ex: {"S&P 500": "#822A2A"})
         center_label (str): texte affiché au centre du donut (ex: "Poids ETF")
         rotation (int): angle de départ du premier secteur (en degrés)
