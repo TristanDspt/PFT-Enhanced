@@ -29,30 +29,31 @@ L'outil centralise des actifs variés (ETF, Actions, PEE, Livrets) et automatise
 
 ## ⚙️ Installation & Setup
 
+> Installation documentée et testée sous **Windows**.
+
 **Prérequis**
 - Python 3.14 (testé avec 3.14.2)
-- PostgreSQL 18 : installeur officiel depuis [postgresql.org](https://www.postgresql.org/download/) (port 5432 par défaut), puis ajouter son dossier `bin` au `PATH` pour avoir `psql` (sous Windows, par défaut `C:\Program Files\PostgreSQL\18\bin`).
+- **PostgreSQL 18** : installeur officiel depuis [postgresql.org](https://www.postgresql.org/download/).
+  - Pendant l'installation, garder le port `5432` et noter le mot de passe de l'utilisateur `postgres` : il servira dans le `.env`.
+  - L'installeur n'ajoute pas les outils en ligne de commande au `PATH`. Pour pouvoir utiliser `psql` :
+    1. Menu Démarrer → « Modifier les variables d'environnement système » → **Variables d'environnement**
+    2. Variables utilisateur → `Path` → **Modifier** → **Nouveau** → `C:\Program Files\PostgreSQL\18\bin`
+    3. Fermer et rouvrir le terminal, puis vérifier : `psql --version` doit afficher `psql (PostgreSQL) 18.x`
 
 **Étapes**
 
 1. Cloner le repo
 2. Créer et activer un venv :
    - `python -m venv .venv`
-   - Windows : `.venv\Scripts\activate` — Linux / macOS : `source .venv/bin/activate`
+   - `.venv\Scripts\activate` : le terminal doit afficher `(.venv)` en début de ligne.
+   - Si PowerShell refuse (« l'exécution de scripts est désactivée ») : `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, puis relancer l'activation.
 3. Installer les dépendances : `pip install -r requirements.txt`
-4. Copier `.env.example` en `.env`, puis renseigner le bloc `DEMO` :
-   - `ENVIRONMENT=DEMO`
-   - `HOST_DEMO`, `USER_DEMO`, `PASSWORD_DEMO`, `PORT_DEMO` : paramètres de ton serveur PostgreSQL
-   - `DB_NAME_DEMO=pft_demo` : le nom de la base créée à l'étape suivante
-5. Créer la base, charger le schéma puis les vues (dans cet ordre), puis les données de démonstration :
+4. Copier `.env.example` en `.env`, puis renseigner `PASSWORD_DEMO` avec le mot de passe de l'utilisateur `postgres`.
+   Les autres valeurs du bloc DEMO correspondent à une installation locale standard (`localhost`, `5432`, `postgres`, base `pft_demo`). Le bloc PROD peut rester vide.
+5. Créer la base, puis charger le schéma et les vues en une seule commande (le mot de passe est demandé à chaque commande) :
    - `psql -U postgres -c "CREATE DATABASE pft_demo;"`
-   - `psql -U postgres -d pft_demo -f db/schema/create_schema_v2.sql`
-   - `psql -U postgres -d pft_demo -f db/views/positions.sql`
-   - `psql -U postgres -d pft_demo -f db/views/portfolio_overview.sql`
-   - `psql -U postgres -d pft_demo -f db/views/history.sql`
-   - `psql -U postgres -d pft_demo -f db/views/contributions.sql`
-   - `psql -U postgres -d pft_demo -f db/views/tri_flows.sql`
-   - `python -m db.seed.seed`
+   - `psql -U postgres -d pft_demo -v ON_ERROR_STOP=1 -f db/schema/create_schema_v2.sql -f db/views/positions.sql -f db/views/portfolio_overview.sql -f db/views/history.sql -f db/views/contributions.sql -f db/views/tri_flows.sql`
+   - Charger les données de démonstration : `python -m db.seed.seed`
 6. Lancer l'application : `python -m streamlit run app/main.py`
 
 L'application cible la base `DEMO` par défaut. La variable `ENVIRONMENT` du `.env` permet de basculer vers une autre base (voir `ARCHITECTURE.md`).
