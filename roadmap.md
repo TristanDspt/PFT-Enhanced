@@ -58,7 +58,7 @@
 - [x] Script de seed : positions et mouvements fictifs, cotations réelles — C4, C17 · #6
 - [x] Bloc DEMO du `.env` rempli : l'app démarre en `ENVIRONMENT=DEMO` (prérequis README + CI) — #7
 - [x] Fichiers bancaires fictifs + `bank.yaml` démo pour montrer l'import PEE — #7
-- [ ] Test d'installation depuis un venv vierge en suivant le README — C4, C17 · #8
+- [x] Test d'installation depuis un venv vierge en suivant le README — C4, C17 · #8
 
 **1.4 Tests & CI**
 - [x] 🎓 Bases de pytest — #9
