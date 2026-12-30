@@ -10,13 +10,13 @@ formats:
         header: 0
         names: [quote_date, price]
         usecols: [0, 1]
-        parse_dates: [cot_date]
+        parse_dates: [quote_date]
         dayfirst: true
     format_xls:
         skiprows: 2
         names: [quote_date, price]
         usecols: [0, 1]
-        parse_dates: [cot_date]
+        parse_dates: [quote_date]
         date_format: "%d/%m/%Y"
         decimal: ","
 
