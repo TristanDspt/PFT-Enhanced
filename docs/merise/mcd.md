@@ -4,7 +4,7 @@ Modèle conceptuel de données (Merise) de la base PostgreSQL de PFT v2.
 Périmètre : patrimoine financier (portefeuilles, actifs, cotations, mouvements) et comptes d'accès à l'app.
 Hors périmètre : les news scrapées, qui vont dans le stockage big data (#22, #25).
 
-Point de départ : le schéma v1 (`db/schema/create_schema_v1.sql`, 4 tables). Les changements sont listés en fin de document.
+Point de départ : le schéma v1 (4 tables, dans le dépôt privé de la v1). Les changements sont listés en fin de document.
 
 ---
 

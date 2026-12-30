@@ -50,7 +50,7 @@ La logique est **strictement séparée** de l'affichage :
 | Fichier | Rôle |
 | :--- | :--- |
 | `app/main.py` | Point d'entrée Streamlit |
-| `app/components/database.py` | Requêtes de l'application : chargement des vues SQL en DataFrame et des flux de mouvements pour les TRI (`get_tri_flows`), avec cache Streamlit |
+| `app/components/database.py` | Requêtes de l'application : chargement des vues SQL en DataFrame (`get_view`) et des cours d'un actif (`get_asset_quotes`), avec cache Streamlit |
 | `app/components/st_logic.py` | Toute la logique métier (calculs, transformations), zéro Streamlit |
 | `app/components/st_charts.py` | Toutes les figures Plotly |
 | `app/pages/1_📊_KPIs.py` | Page KPIs globaux |
@@ -143,7 +143,7 @@ Toute la configuration passe par `core/config.py`.
 | Réglages personnels | `settings/bank.yaml` (non versionné) | formats des fichiers bancaires |
 | Valeurs fermées partagées entre couches | `core/constants.py` (Enum) | types de mouvement |
 | Règles de calcul | modules de logique (`st_logic.py`) | types de mouvement retenus pour le TRI |
-| Données métier | base de données | portefeuilles, produits, mouvements, cotations |
+| Données métier | base de données | portefeuilles, actifs, mouvements, cotations |
 
 ### Variables d'environnement (`.env`)
 
@@ -174,7 +174,7 @@ Les réglages d'import des fonds sont dans `settings/bank.yaml`, ignoré par git
 Le fichier contient deux blocs :
 
 - `formats` : réglages pandas de lecture, un par mise en page de fichier téléchargé (séparateur, lignes à ignorer, format de date...) ;
-- `products` : un produit par `pdt_id`, avec `name`, `keyword` (texte présent dans le nom du fichier), `type` (`csv` ou `xls`) et `format` (nom d'une entrée de `formats`).
+- `products` : un actif par `asset_id`, avec `name`, `keyword` (texte présent dans le nom du fichier), `type` (`csv` ou `xls`) et `format` (nom d'une entrée de `formats`).
 
 `settings/config.yaml` contient les réglages non secrets (taux fiscaux). La fonction `load_yaml(filepath, required=False)` de `core/utils.py` lit ces fichiers. Avec `required=True`, un fichier absent ou vide arrête le script avec un message explicite.
 
@@ -193,7 +193,7 @@ Le lancement en module place la racine du projet dans les imports : c'est ce qui
 
 | Script | Rôle |
 | :--- | :--- |
-| `update_price.py` | Récupère les cours des produits ayant un ticker (yfinance), à partir de la dernière date en base. Journal : `logs/update_price.log`. |
+| `update_price.py` | Récupère les cours des actifs ayant un ticker (yfinance), à partir de la dernière date en base. Journal : `logs/update_price.log`. |
 | `update_pee.py` | Cherche dans `DOWNLOADS_DIR` les fichiers dont le nom contient le `keyword` de chaque produit de `settings/bank.yaml`, ne conserve que les dates absentes de la base, puis les insère. |
 
 La page de saisie lance `update_pee.py` en sous-processus (`sys.executable -m pipelines.etl.update_pee`, depuis `PROJECT_ROOT`), donc sur la même base que celle affichée à l'écran.
@@ -202,45 +202,45 @@ La page de saisie lance `update_pee.py` en sous-processus (`sys.executable -m pi
 
 ## Base de données
 
-Le schéma est dans `db/schema/create_schema_v1.sql` (4 tables : portefeuille, produit financier, cotation, mouvement). Il sera remplacé par le nouveau modèle Merise.
+Le schéma est dans `db/schema/create_schema_v2.sql` (6 tables : `portfolio`, `asset`, `holding`, `quote`, `movement`, `app_user`). Le modèle est décrit dans `docs/merise/mcd.md`.
 
 ### Vues SQL (sources de données)
 
 | Vue | Fichier | Contenu |
 | :--- | :--- | :--- |
-| `view_positions_actuelles` | `vues.sql` | Quantités détenues par produit |
-| `view_pru` | `vues.sql` | Prix de revient unitaire par produit |
-| `view_global_portefeuille` | `vue_globale.sql` | État instantané : capital, profit €/%, PRU par produit |
-| `view_apports_mensuels` | `vue_apport.sql` | Flux d'argent réels entrant et sortant par mois |
-| `view_apports_mensuels_pdt` | `vue_apport.sql` | Même chose, par produit |
-| `view_historique_portefeuille` | `vue_historique.sql` | Reconstitution quotidienne du patrimoine par `ptf_id` (base des graphiques) |
-| `view_historique_pdt` | `vue_historique_pdt.sql` | Reconstitution quotidienne du patrimoine par `pdt_id` |
+| `view_current_positions` | `positions.sql` | Quantités détenues par ligne de détention |
+| `view_average_cost` | `positions.sql` | Prix de revient unitaire par ligne de détention |
+| `view_portfolio_overview` | `portfolio_overview.sql` | Instantané par ligne : investi, valeur actuelle, profit €/%, PRU |
+| `view_holding_history` | `history.sql` | Reconstitution quotidienne par ligne de détention (base des graphiques) |
+| `view_monthly_contributions` | `contributions.sql` | Apports nets par mois et par ligne, avec et sans les `TRANSFERT` |
+| `view_tri_flows` | `tri_flows.sql` | Flux utiles au calcul des TRI |
 
 ### Ordre de chargement
 
-`view_global_portefeuille` s'appuie sur `view_positions_actuelles` et `view_pru` : `vues.sql` doit être chargé avant `vue_globale.sql`. Les autres fichiers ne dépendent que des tables. L'ordre complet est dans le README.
+`view_portfolio_overview` s'appuie sur les vues de `positions.sql`, à charger en premier. Les autres fichiers ne dépendent que des tables. L'ordre complet est dans le README.
 
 ---
 
 ## st_logic.py — Fonctions
 
 ### 1. Calculs généraux
-> Indépendants de la période. Basés sur `df` (`view_global_portefeuille` ou sous-ensemble filtré).
+> Indépendants de la période. Basés sur `df` (`view_portfolio_overview` ou sous-ensemble filtré).
 
 | Fonction | Entrée | Sortie |
 | :--- | :--- | :--- |
 | `get_total_wealth(df)` | df | `float` |
 | `get_market_perf(df)` | df | `dict {euro, pct}` |
+| `get_account_totals(df)` | df | `dict {etf, pee, savings}` (montants) |
 | `get_account_weights(df)` | df | `dict {etf, pee, savings}` |
-| `get_net_capital(df, product_ids, tax_rates)` | df, list[int], dict | `dict {pdt_id: net}` |
+| `get_net_capital(df, holding_ids, tax_rates)` | df, list[int], dict | `dict {holding_id: net}` |
 | `get_portfolio_tri(df, flows_df, portfolio_ids, today=None)` | df, flows_df, list, Timestamp (optionnel) | `float` |
-| `get_product_tri(df, flows_df, product_ids, today=None)` | df, flows_df, list, Timestamp (optionnel) | `dict {pdt_id: float}` |
+| `get_product_tri(df, flows_df, holding_ids, today=None)` | df, flows_df, list, Timestamp (optionnel) | `dict {holding_id: float}` |
 
-> ⚠️ `get_net_capital` prend `product_ids` (`list[int]`) et `tax_rates` (`dict {type_enveloppe: taux}`, taux en fraction : `0.186` = 18,6 %), et retourne un `dict {pdt_id: net}`. Les taux viennent de `TAX_RATES` (`core/config.py`, lu dans `settings/config.yaml`) et sont passés par la page. Le type d'enveloppe de chaque produit est lu dans la colonne `ptf_type_enveloppe` de `df` : `ValueError` si ce type n'a pas de taux. Pas d'impôt s'il n'y a pas de plus-value.
+> ⚠️ `get_net_capital` prend `holding_ids` (`list[int]`) et `tax_rates` (`dict {type_enveloppe: taux}`, taux en fraction : `0.186` = 18,6 %), et retourne un `dict {holding_id: net}`. Les taux viennent de `TAX_RATES` (`core/config.py`, lu dans `settings/config.yaml`) et sont passés par la page. Le type d'enveloppe de chaque produit est lu dans la colonne `wrapper_type` de `df` : `ValueError` si ce type n'a pas de taux. Pas d'impôt s'il n'y a pas de plus-value.
 
-> ⚠️ `get_portfolio_tri` calcule le TRI pour une ou plusieurs **enveloppes** (`ptf_id`) → `float`.
-> `get_product_tri` calcule le TRI pour un ou plusieurs **produits** (`pdt_id`) → `dict {pdt_id: float}`.
-> ⚠️ Les fonctions de TRI sont pures : elles reçoivent `flows_df` (résultat de `database.get_tri_flows()`, chargé une seule fois en haut de page) et filtrent elles-mêmes types de mouvement et ids.
+> ⚠️ `get_portfolio_tri` calcule le TRI pour une ou plusieurs **enveloppes** (`portfolio_id`) → `float`.
+> `get_product_tri` calcule le TRI pour un ou plusieurs **produits** (`holding_id`) → `dict {holding_id: float}`.
+> ⚠️ Les fonctions de TRI sont pures : elles reçoivent `flows_df` (vue `view_tri_flows`, chargée une seule fois en haut de page) et filtrent elles-mêmes types de mouvement et ids.
 > Types retenus : `APPORT` + `ABONDEMENT` côté enveloppe, `APPORT` + `ABONDEMENT` + `TRANSFERT` côté produit. La différence est voulue.
 > `today` (défaut : date du jour) est la date du flux final ; le fixer rend le calcul déterministe pour les tests.
 
@@ -252,10 +252,10 @@ Le schéma est dans `db/schema/create_schema_v1.sql` (4 tables : portefeuille, p
 | `get_months_count(period)` | `str` | `int` |
 | `get_start_date(period)` | `str` | `pd.Timestamp` (normalisé à minuit) |
 | `get_period_df(history_df, start_date)` | history_df, date | `DataFrame` |
-| `get_etf_period_perf(history_df, period_df, start_date, period)` | history_df, period_df, date, str | `dict {euro, pct}` |
+| `get_group_period_perf(history_df, period_df, start_date, period, portfolio_ids)` | history_df, period_df, date, str, list | `dict {euro, pct}` |
 | `get_portfolio_period_perf(history_df, period_df, period, start_date, mapping)` | history_df, period_df, str, date, dict | `dict {nom: {euro, pct}, ...}` |
-| `get_product_period_perf(history_product_df, period_product_df, period, start_date, product_ids, aggregate=False)` | df, df, str, date, list, bool | `dict {pdt_id: {euro, pct}}`, ou `dict {euro, pct}` si `aggregate=True` |
-| `get_period_invested(history_df, period_df, period, start_date, product_ids)` | history_df, period_df, str, date, list | `float` |
+| `get_product_period_perf(history_product_df, period_product_df, period, start_date, holding_ids, aggregate=False)` | df, df, str, date, list, bool | `dict {holding_id: {euro, pct}}`, ou `dict {euro, pct}` si `aggregate=True` |
+| `get_period_invested(history_df, period_df, period, start_date, holding_ids)` | history_df, period_df, str, date, list | `float` |
 | `get_monthly_table_by_portfolio(history_df, contributions_df, period, portfolio_name_map)` | history_df, contributions_df, str, dict | `tuple (table_df, table_buffer_df)` |
 | `get_monthly_table_by_product(history_df, contributions_df, period, product_group_map)` | history_df, contributions_df, str, dict | `tuple (table_df, table_buffer_df)` |
 | `get_chart_data(table_buffer_df, contributions_df, period)` | table_buffer_df, contributions_df, str | `tuple (contributions_chart_df, capital_chart_df)` |
@@ -264,8 +264,8 @@ Le schéma est dans `db/schema/create_schema_v1.sql` (4 tables : portefeuille, p
 > - `table_df` : version nettoyée pour l'affichage (tri décroissant, 1er mois retiré)
 > - `table_buffer_df` : version avec le mois de buffer, pour `get_chart_data` (tri croissant, 1er mois conservé pour le calcul du `shift(1)`)
 
-> ⚠️ `get_etf_period_perf`, `get_portfolio_period_perf`, `get_product_period_perf`, `get_period_invested` :
-> si `snap_start['jour'] > start_date`, la période remonte avant le premier mouvement : elle est traitée comme « Max » (valeur totale).
+> ⚠️ `get_group_period_perf`, `get_portfolio_period_perf`, `get_product_period_perf`, `get_period_invested` :
+> si `snap_start['snapshot_date'] > start_date`, la période remonte avant le premier mouvement : elle est traitée comme « Max » (valeur totale).
 
 > ⚠️ `get_product_period_perf(..., aggregate=True)` recalcule le pourcentage sur la base totale, il ne fait pas la moyenne des pourcentages individuels.
 
@@ -290,9 +290,10 @@ Le schéma est dans `db/schema/create_schema_v1.sql` (4 tables : portefeuille, p
 ```python
 # 1. Chargement des vues et des flux TRI (database.py)
 engine = db.get_engine()
-df = db.get_view("view_global_portefeuille", engine)
-history_df = db.get_view("view_historique_portefeuille", engine)
-flows_df = db.get_tri_flows(engine)
+df = db.get_view("view_portfolio_overview", engine)
+history_df = db.get_view("view_holding_history", engine)
+contributions_df = db.get_view("view_monthly_contributions", engine)
+flows_df = db.get_view("view_tri_flows", engine)
 
 # 2. Sidebar : choix de l'enveloppe + slider de période
 period = st.select_slider(...)
@@ -355,7 +356,6 @@ Le dossier `db/seed/` remplit une base **DEMO** avec des données fictives et re
 - `check_mirrors` associe un miroir à un achat par (portefeuille, date) : valable tant qu'il y a un seul achat par portefeuille et par jour. Un second ETF dans un même portefeuille obligerait à ajouter l'actif à la clé.
 - Les intérêts des livrets sont simulés (taux annuel fictif au 31 décembre). En réel, ils sont saisis à la main (voir `docs/merise/mcd.md`).
 - Les données s'arrêtent au 30 novembre 2026 : la démo ne se met pas à jour toute seule.
-- L'application lit encore l'ancien schéma : la base remplie par le seed se vérifie en SQL jusqu'à l'adaptation des vues (#18).
 
 ---
 
@@ -402,10 +402,6 @@ Tests unitaires avec **pytest**, sur la logique de calcul et sur les contrôles 
 | `make_` | Fonction qui crée et retourne une figure Plotly |
 | `_df` (suffixe) | DataFrame pandas (ex. `history_df`) |
 | `fig_` | Figure Plotly |
-| `pdt_` | Colonne liée à un produit financier (convention de la base) |
-| `ptf_` | Colonne liée à un portefeuille (convention de la base) |
-| `mvt_` | Colonne liée à un mouvement (convention de la base) |
-| `cot_` | Colonne liée à une cotation (convention de la base) |
 | `MAJUSCULES` | Constante de module exposée aux autres fichiers (ex. `DB_PARAMS`) |
 
 ### Langue
