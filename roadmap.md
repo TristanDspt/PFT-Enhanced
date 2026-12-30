@@ -51,7 +51,7 @@
 - [x] Régime fiscal : taux dans `config.yaml` + régime dérivé de `ptf_type_enveloppe` (fin des taux en dur dans `st_logic.py`) — C4, C17 · #4
 - [x] Saisie : INSERT en f-strings → requêtes paramétrées (injection SQL) — C17 · #5
 - [x] Refacto : sortie du SQL de `st_logic.py` (fonctions TRI pures, `MovementType` dans `core/constants.py`) — C17 · #17
-- [ ] Adaptation des vues SQL et du code au schéma v2 — C4, C17 · #18
+- [x] Adaptation des vues SQL et du code au schéma v2 — C4, C17 · #18
 
 **1.3 Données de démo**
 - [x] 🎓 Principe d'un script de seed (génération de données fictives réalistes) — #6
