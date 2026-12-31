@@ -1,5 +1,7 @@
 import streamlit as st
 
+from core import config
+
 pages = [
     st.Page("pages/1_📊_KPIs.py", title="KPIs", icon="📊"),
     st.Page("pages/2_📈_Dashboards.py", title="Dashboards", icon="📈"),
@@ -8,4 +10,9 @@ pages = [
 ]
 
 pg = st.navigation(pages)
+
+# Bandeau d'environnement : visible sur toutes les pages, jamais en PROD
+if config.ENVIRONMENT == "DEMO":
+    st.sidebar.error("**MODE DÉMO**", icon="🚨")
+
 pg.run()
