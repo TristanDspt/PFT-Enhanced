@@ -254,9 +254,9 @@ Le schéma est dans `db/schema/create_schema_v2.sql` (6 tables : `portfolio`, `a
 | `get_months_count(period)` | `str` | `int` |
 | `get_start_date(period)` | `str` | `pd.Timestamp` (normalisé à minuit) |
 | `get_period_df(history_df, start_date)` | history_df, date | `DataFrame` |
-| `get_group_period_perf(history_df, period_df, start_date, period, portfolio_ids)` | history_df, period_df, date, str, list | `dict {euro, pct}` |
+| `get_group_period_perf(history_df, period_df, start_date, period, ids, id_col="portfolio_id", capital_col="invested_capital")` | history_df, period_df, date, str, list, str, str | `dict {euro, pct}` |
 | `get_portfolio_period_perf(history_df, period_df, period, start_date, mapping)` | history_df, period_df, str, date, dict | `dict {nom: {euro, pct}, ...}` |
-| `get_product_period_perf(history_product_df, period_product_df, period, start_date, holding_ids, aggregate=False)` | df, df, str, date, list, bool | `dict {holding_id: {euro, pct}}`, ou `dict {euro, pct}` si `aggregate=True` |
+| `get_product_period_perf(history_df, period_df, period, start_date, holding_ids)` | history_df, period_df, str, date, list | `dict {holding_id: {euro, pct}}` |
 | `get_period_invested(history_df, period_df, period, start_date, holding_ids)` | history_df, period_df, str, date, list | `float` |
 | `get_monthly_table(history_df, contributions_df, period, group_map, group_col="portfolio_id")` | history_df, contributions_df, str, dict, str | `tuple (table_df, table_buffer_df)` |
 | `get_chart_data(table_buffer_df, contributions_df, period)` | table_buffer_df, contributions_df, str | `tuple (contributions_chart_df, capital_chart_df)` |
@@ -268,7 +268,7 @@ Le schéma est dans `db/schema/create_schema_v2.sql` (6 tables : `portfolio`, `a
 > ⚠️ `get_group_period_perf`, `get_portfolio_period_perf`, `get_product_period_perf`, `get_period_invested` :
 > si `snap_start['snapshot_date'] > start_date`, la période remonte avant le premier mouvement : elle est traitée comme « Max » (valeur totale).
 
-> ⚠️ `get_product_period_perf(..., aggregate=True)` recalcule le pourcentage sur la base totale, il ne fait pas la moyenne des pourcentages individuels.
+> `get_portfolio_period_perf` et `get_product_period_perf` appellent `get_group_period_perf` avec un seul id à la fois : le calcul n'existe qu'à cet endroit. Côté ligne de détention, la base est `invested_capital_with_transfers`.
 
 > ⚠️ Les graphiques mensuels comptent en **mois civils**, alors que les KPI du journal de bord couvrent une période glissante : les deux ne portent pas exactement sur la même fenêtre. Le mois en cours est partiel.
 
@@ -372,7 +372,7 @@ Tests unitaires avec **pytest**, sur la logique de calcul et sur les contrôles 
 
 | Fichier | Rôle |
 | :--- | :--- |
-| `tests/test_st_logic.py` | Fonctions de `st_logic.py` : capital net, TRI (portefeuille et produit), performance des marchés, patrimoine total, poids par enveloppe, dates de période |
+| `tests/test_st_logic.py` | Fonctions de `st_logic.py` : capital net, TRI (portefeuille et produit), performance des marchés, patrimoine total, poids par enveloppe, dates de période, tableau mensuel, performance par ligne sur une période |
 | `tests/test_constants.py` | Synchronisation entre `MovementType` (`core/constants.py`) et la contrainte `ck_movement_type` du schéma SQL |
 | `tests/test_seed_checks.py` | Contrôles du seed (`db/seed/checks.py`) : mouvements cohérents sans erreur, miroir manquant détecté, solde négatif détecté |
 | `tests/conftest.py` | Fixtures partagées entre fichiers (`flows_df`) |

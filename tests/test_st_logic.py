@@ -296,3 +296,28 @@ def test_monthly_table_injected_and_market_perf():
     assert table_df["Evo Patrimoine"].tolist() == pytest.approx(
         (table_df["Injecté"] + table_df["Perf Marchés"]).tolist()
     )
+
+
+# ── get_product_period_perf ─────────────────────────────────────────────────────────────────────
+
+def test_product_period_perf_uses_capital_with_transfers():
+    """
+    Perf calculée par ligne, avec une base qui inclut les transferts et l'abondement.
+    """
+    history_df = pd.DataFrame({
+        "holding_id":                      [4, 4, 5, 5],
+        "snapshot_date":                   pd.to_datetime(["2026-01-31", "2026-03-31"] * 2),
+        "current_value":                   [1000.0, 1300.0, 500.0, 500.0],
+        "profit_eur":                      [50.0, 150.0, 0.0, -20.0],
+        "invested_capital":                [700.0, 900.0, 500.0, 520.0],
+        "invested_capital_with_transfers": [950.0, 950.0, 500.0, 500.0],
+        "employer_match":                  [0.0, 50.0, 0.0, 0.0],
+    })
+
+    result = st_logic.get_product_period_perf(
+        history_df, history_df, "3 Mois", pd.Timestamp("2026-01-31"), [4, 5, 6]
+    )
+
+    assert result[4] == pytest.approx({"euro": 100.0, "pct": 10.0})
+    assert result[5] == pytest.approx({"euro": -20.0, "pct": -4.0})
+    assert result[6] == {"euro": 0, "pct": 0}
