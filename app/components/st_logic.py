@@ -305,113 +305,6 @@ def get_portfolio_period_perf(
     return perf
 
 
-def get_monthly_table_by_portfolio(
-    history_df: pd.DataFrame,
-    contributions_df: pd.DataFrame,
-    period: str,
-    portfolio_name_map: dict[int, str],
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    Construit le tableau mensuel du journal de bord.
-    Retourne deux DataFrames :
-    - table_df : version nettoyée pour l'affichage (tri décroissant, 1er mois viré)
-    - table_buffer_df : version avec le mois de buffer nécessaire au calcul du graph
-                            (trié croissant, 1er mois conservé pour le shift(1) de perf_graph)
-
-    Args:
-        history_df (DataFrame): view_holding_history
-        contributions_df (DataFrame): view_monthly_contributions
-        period (str): valeur du slider
-        portfolio_name_map (dict): {portfolio_id: nom_enveloppe}
-                        Les valeurs identiques permettent de regrouper plusieurs ptf sous une même colonne
-
-    Returns:
-        tuple: (table_df, table_buffer_df)
-    """
-    months_count = get_months_count(period)
-    # « 1 Mois » : on affiche M-1 et M
-    if months_count == 1:
-        months_count = 2
-    current_month_start = pd.Timestamp.now().replace(day=1).normalize()
-    # Date de départ du tableau — inclut 1 mois de buffer pour permettre le calcul des évolutions m-1
-    table_start_date = current_month_start - pd.DateOffset(months=months_count)
-
-    # Copies pour ne pas modifier les DataFrames originaux
-    monthly_df = history_df.copy()
-    contributions_df = contributions_df.copy()
-
-    # Ajout de la colonne enveloppe pour le regroupement
-    monthly_df['Enveloppe'] = monthly_df['portfolio_id'].map(portfolio_name_map)
-
-    # Agrégation journalière par enveloppe
-    daily_df = (monthly_df.groupby(['Enveloppe', 'snapshot_date'])
-                    .agg({'current_value': 'sum', 'invested_capital': 'sum'})
-                    .reset_index())
-
-    # Pivot mensuel : dernière valeur du mois par enveloppe
-    pivot_df = (daily_df.groupby(['Enveloppe', pd.Grouper(key='snapshot_date', freq='ME')])
-                .agg({'current_value': 'last', 'invested_capital': 'last'})
-                .unstack(level=0))
-
-    table_df = pivot_df['current_value'].copy()
-
-    # --- Calcul des colonnes de performance ---
-    table_df['Total'] = table_df.sum(axis=1)
-    table_df['Evo Patrimoine'] = table_df['Total'].diff()
-    table_df['Evo (%)'] = (table_df['Evo Patrimoine'] / table_df['Total'].shift(1)) * 100
-
-    # Alignement des apports sur l'index mensuel du tableau
-    # La vue SQL retourne des dates avec timezone → on la vire proprement avant le reindex
-    contributions_df['month_end'] = contributions_df['month_end'].apply(lambda x: pd.Timestamp(x).replace(tzinfo=None).normalize())
-    contributions_df = contributions_df.set_index('month_end')
-    monthly_invested = contributions_df['net_contribution'].reindex(table_df.index, fill_value=0)
-    table_df['Injecté'] = monthly_invested
-
-    # Perf marchés = variation patrimoine - argent injecté ce mois
-    table_df['Perf Marchés'] = table_df['Evo Patrimoine'] - monthly_invested
-    table_df['Perf Marchés (%)'] = (table_df['Perf Marchés'] / table_df['Total'].shift(1)) * 100
-
-    # Colonnes glissantes sur 12 mois (activées via toggle dans Home.py)
-    table_df['Evo 12m (€)'] = table_df['Total'] - table_df['Total'].shift(12)
-    table_df['Evo 12m (%)'] = (table_df['Evo 12m (€)'] / table_df['Total'].shift(12)) * 100
-
-    # --- Nettoyage ---
-    # Filtre sur la période sélectionnée
-    table_df = table_df.query("index >= @table_start_date")
-
-    # Ordre d'affichage : enveloppes dynamiques (dédupliquées) + colonnes fixes
-    column_order = list(dict.fromkeys(portfolio_name_map.values())) + [
-        'Total', 'Evo Patrimoine', 'Evo (%)', 'Injecté', 'Perf Marchés', 'Perf Marchés (%)', 'Evo 12m (€)', 'Evo 12m (%)'
-        ]
-
-    # On n'affiche une enveloppe que si elle a des données non nulles
-    account_columns = set(portfolio_name_map.values())
-    visible_columns = []
-    for c in column_order:
-        if c in account_columns:
-            if c in table_df.columns and table_df[c].notna().any() and table_df[c].sum() > 0:
-                visible_columns.append(c)
-        else:
-            if c in table_df.columns and table_df[c].notna().any():
-                visible_columns.append(c)
-
-    table_df = table_df[visible_columns]
-
-    # Buffer pour le graph : trié croissant, conserve le 1er mois
-    # (nécessaire pour que get_chart_data puisse calculer perf_graph via shift(1))
-    table_buffer_df = table_df.sort_index(ascending=True)
-
-    # Tableau d'affichage : tri décroissant + suppression du 1er mois (artefact du diff())
-    if months_count > 0:
-        table_df = table_df.iloc[1:].sort_index(ascending=False)
-    else:
-        table_df = table_df.sort_index(ascending=False)
-
-    table_df.index.name = 'Mois'
-
-    return table_df, table_buffer_df
-
-
 def get_chart_data(
     table_buffer_df: pd.DataFrame,
     contributions_df: pd.DataFrame,
@@ -426,7 +319,7 @@ def get_chart_data(
     Le buffer est indispensable pour calculer perf_graph via shift(1) sans perdre le 1er mois affiché.
 
     Args:
-        table_buffer_df (DataFrame): résultat de get_monthly_table_by_portfolio()[1] — trié croissant avec buffer
+        table_buffer_df (DataFrame): résultat de get_monthly_table()[1] — trié croissant avec buffer
         contributions_df (DataFrame): view_monthly_contributions brut (avec colonne 'month_end')
         period (str): valeur du slider
 
@@ -765,28 +658,26 @@ def get_product_period_perf(
     return perf
 
 
-def get_monthly_table_by_product(
+def get_monthly_table(
     history_df: pd.DataFrame,
     contributions_df: pd.DataFrame,
     period: str,
-    product_group_map: dict[int, str],
+    group_map: dict[int, str],
+    group_col: str = "portfolio_id",
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Construit le tableau mensuel du journal de bord.
-    Retourne deux DataFrames :
-    - table_df : version nettoyée pour l'affichage (tri décroissant, 1er mois viré)
-    - table_buffer_df : version avec le mois de buffer nécessaire au calcul du graph
-                            (trié croissant, 1er mois conservé pour le shift(1) de perf_graph)
 
     Args:
         history_df (DataFrame): view_holding_history
-        contributions_df (DataFrame): view_monthly_contributions
+        contributions_df (DataFrame): view_monthly_contributions (colonnes 'month_end', 'net_contribution')
         period (str): valeur du slider
-        product_group_map (dict): {holding_id: nom_enveloppe}
-                        Les valeurs identiques permettent de regrouper plusieurs ptf sous une même colonne
+        group_map (dict): {id: nom_colonne}, des noms identiques regroupent plusieurs ids
+        group_col (str): colonne de history_df à laquelle correspondent les clés de group_map
 
     Returns:
-        tuple: (table_df, table_buffer_df)
+        tuple: (table_df, table_buffer_df) — table_df pour l'affichage (tri décroissant,
+            1er mois retiré), table_buffer_df pour le graphique (tri croissant, 1er mois conservé)
     """
     months_count = get_months_count(period)
     # « 1 Mois » : on affiche M-1 et M
@@ -801,12 +692,12 @@ def get_monthly_table_by_product(
     contributions_df = contributions_df.copy()
 
     # Ajout de la colonne enveloppe pour le regroupement
-    monthly_df['Enveloppe'] = monthly_df['holding_id'].map(product_group_map)
+    monthly_df['Enveloppe'] = monthly_df[group_col].map(group_map)
 
     # Agrégation journalière par enveloppe
     daily_df = (monthly_df.groupby(['Enveloppe', 'snapshot_date'])
-                        .agg({'current_value': 'sum', 'invested_capital': 'sum'})
-                        .reset_index())
+                    .agg({'current_value': 'sum', 'invested_capital': 'sum'})
+                    .reset_index())
 
     # Pivot mensuel : dernière valeur du mois par enveloppe
     pivot_df = (daily_df.groupby(['Enveloppe', pd.Grouper(key='snapshot_date', freq='ME')])
@@ -825,10 +716,11 @@ def get_monthly_table_by_product(
     contributions_df['month_end'] = contributions_df['month_end'].apply(lambda x: pd.Timestamp(x).replace(tzinfo=None).normalize())
     contributions_df = contributions_df.set_index('month_end')
     monthly_invested = contributions_df['net_contribution'].reindex(table_df.index, fill_value=0)
+    table_df['Injecté'] = monthly_invested
 
     # Perf marchés = variation patrimoine - argent injecté ce mois
-    table_df['Perf Marchés (€)'] = table_df['Evo Patrimoine'] - monthly_invested
-    table_df['Perf Marchés (%)'] = (table_df['Perf Marchés (€)'] / table_df['Total'].shift(1)) * 100
+    table_df['Perf Marchés'] = table_df['Evo Patrimoine'] - monthly_invested
+    table_df['Perf Marchés (%)'] = (table_df['Perf Marchés'] / table_df['Total'].shift(1)) * 100
 
     # Colonnes glissantes sur 12 mois (activées via toggle dans Home.py)
     table_df['Evo 12m (€)'] = table_df['Total'] - table_df['Total'].shift(12)
@@ -839,12 +731,12 @@ def get_monthly_table_by_product(
     table_df = table_df.query("index >= @table_start_date")
 
     # Ordre d'affichage : enveloppes dynamiques (dédupliquées) + colonnes fixes
-    column_order = list(dict.fromkeys(product_group_map.values())) + [
-        'Total', 'Evo Patrimoine', 'Evo (%)', 'Perf Marchés (€)', 'Perf Marchés (%)', 'Evo 12m (€)', 'Evo 12m (%)'
+    column_order = list(dict.fromkeys(group_map.values())) + [
+        'Total', 'Evo Patrimoine', 'Evo (%)', 'Injecté', 'Perf Marchés', 'Perf Marchés (%)', 'Evo 12m (€)', 'Evo 12m (%)'
         ]
 
     # On n'affiche une enveloppe que si elle a des données non nulles
-    account_columns = set(product_group_map.values())
+    account_columns = set(group_map.values())
     visible_columns = []
     for c in column_order:
         if c in account_columns:

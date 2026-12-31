@@ -258,11 +258,10 @@ Le schéma est dans `db/schema/create_schema_v2.sql` (6 tables : `portfolio`, `a
 | `get_portfolio_period_perf(history_df, period_df, period, start_date, mapping)` | history_df, period_df, str, date, dict | `dict {nom: {euro, pct}, ...}` |
 | `get_product_period_perf(history_product_df, period_product_df, period, start_date, holding_ids, aggregate=False)` | df, df, str, date, list, bool | `dict {holding_id: {euro, pct}}`, ou `dict {euro, pct}` si `aggregate=True` |
 | `get_period_invested(history_df, period_df, period, start_date, holding_ids)` | history_df, period_df, str, date, list | `float` |
-| `get_monthly_table_by_portfolio(history_df, contributions_df, period, portfolio_name_map)` | history_df, contributions_df, str, dict | `tuple (table_df, table_buffer_df)` |
-| `get_monthly_table_by_product(history_df, contributions_df, period, product_group_map)` | history_df, contributions_df, str, dict | `tuple (table_df, table_buffer_df)` |
+| `get_monthly_table(history_df, contributions_df, period, group_map, group_col="portfolio_id")` | history_df, contributions_df, str, dict, str | `tuple (table_df, table_buffer_df)` |
 | `get_chart_data(table_buffer_df, contributions_df, period)` | table_buffer_df, contributions_df, str | `tuple (contributions_chart_df, capital_chart_df)` |
 
-> ⚠️ `get_monthly_table_by_portfolio` et `get_monthly_table_by_product` retournent un tuple :
+> ⚠️ `get_monthly_table` retourne un tuple :
 > - `table_df` : version nettoyée pour l'affichage (tri décroissant, 1er mois retiré)
 > - `table_buffer_df` : version avec le mois de buffer, pour `get_chart_data` (tri croissant, 1er mois conservé pour le calcul du `shift(1)`)
 
@@ -313,7 +312,7 @@ perf_periode = logic.get_portfolio_period_perf(...)
 invested = logic.get_period_invested(...)
 
 # 6. Tableau, puis données du graphique (le tableau doit précéder le graphique)
-table_df, table_buffer_df = logic.get_monthly_table_by_portfolio(...)
+table_df, table_buffer_df = logic.get_monthly_table(...)
 contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, ...)
 
 # 7. Affichage : st.metric, donuts (charts.make_donuts), graphique (charts.make_global_chart)

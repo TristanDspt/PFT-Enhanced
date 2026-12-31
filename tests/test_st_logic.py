@@ -275,7 +275,7 @@ def test_period_df_keeps_rows_from_start_date():
     assert result["current_value"].tolist() == [200.0, 300.0]
 
 
-# ── get_monthly_table_by_portfolio ──────────────────────────────────────────────────────────────
+# ── get_monthly_table ─────────────────────────────────────────────────────────────────────────
 
 def test_monthly_table_injected_and_market_perf():
     """
@@ -289,7 +289,7 @@ def test_monthly_table_injected_and_market_perf():
     })
     contributions_df = pd.DataFrame({"month_end": ["2026-02-28"], "net_contribution": [50.0]})
 
-    table_df, _ = st_logic.get_monthly_table_by_portfolio(history_df, contributions_df, "Max", {1: "ETF"})
+    table_df, _ = st_logic.get_monthly_table(history_df, contributions_df, "Max", {1: "ETF"})
 
     # Tri décroissant : mars puis février
     assert table_df["Injecté"].tolist() == [0.0, 50.0]

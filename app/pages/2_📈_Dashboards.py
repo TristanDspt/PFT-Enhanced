@@ -205,7 +205,7 @@ match selected_wrapper:
         etf_contributions = etf_contributions.groupby('month_end', as_index=False)['net_contribution'].sum()
 
         table_group_map                          = portfolio_name_map
-        table_df, table_buffer_df                = logic.get_monthly_table_by_portfolio(history_df, etf_contributions, period, table_group_map)
+        table_df, table_buffer_df                = logic.get_monthly_table(history_df, etf_contributions, period, table_group_map, group_col="portfolio_id")
         contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, etf_contributions, period)
 
         if period not in ("1 Mois", "15 Jours", "Début Mois"):
@@ -299,7 +299,7 @@ match selected_wrapper:
         ptf_contributions = contributions_df.query("portfolio_id == @selected_id")
         ptf_contributions = ptf_contributions.groupby('month_end', as_index=False)['net_contribution'].sum()
 
-        table_df, table_buffer_df                = logic.get_monthly_table_by_portfolio(history_df, ptf_contributions, period, portfolio_name_map)
+        table_df, table_buffer_df                = logic.get_monthly_table(history_df, ptf_contributions, period, portfolio_name_map, group_col="portfolio_id")
         contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, ptf_contributions, period)
 
         if period not in ("1 Mois", "15 Jours", "Début Mois"):
@@ -432,7 +432,7 @@ match selected_wrapper:
         ptf_contributions = contributions_df.query("portfolio_id == @selected_id")
         ptf_contributions = ptf_contributions.groupby('month_end', as_index=False)['net_contribution'].sum()
 
-        table_df, table_buffer_df                = logic.get_monthly_table_by_portfolio(history_df, ptf_contributions, period, portfolio_name_map)
+        table_df, table_buffer_df                = logic.get_monthly_table(history_df, ptf_contributions, period, portfolio_name_map, group_col="portfolio_id")
         contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, ptf_contributions, period)
 
         if period not in ("1 Mois", "15 Jours", "Début Mois"):
@@ -447,8 +447,8 @@ match selected_wrapper:
                     fund_contributions = fund_contributions[['month_end', 'net_contribution_with_transfers']]
                     fund_contributions = fund_contributions.rename(columns={'net_contribution_with_transfers': 'net_contribution'})
 
-                    _, fund_buffer_df = logic.get_monthly_table_by_product(history_df, fund_contributions, period, {holding_id: name})
-                    fund_chart_df     = fund_buffer_df[[name, 'Evo Patrimoine', 'Perf Marchés (€)']].rename(columns={name: 'Total'})
+                    _, fund_buffer_df = logic.get_monthly_table(history_df, fund_contributions, period, {holding_id: name}, group_col="holding_id")
+                    fund_chart_df     = fund_buffer_df[[name, 'Evo Patrimoine', 'Perf Marchés']].rename(columns={name: 'Total'})
                     fund_contrib_chart_df, fund_capital_chart_df = logic.get_chart_data(fund_chart_df, fund_contributions, period)
 
                     with tab:

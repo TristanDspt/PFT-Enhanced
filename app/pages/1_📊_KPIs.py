@@ -143,7 +143,7 @@ for portfolio_id, name, wrapper in zip(portfolios_df['portfolio_id'], portfolios
 
 # Le tableau doit être calculé avant le graph — get_chart_data dépend de table_buffer_df
 # table_buffer_df : version avec mois de buffer, pour le calcul de perf_graph via shift(1)
-table_df, table_buffer_df                = logic.get_monthly_table_by_portfolio(history_df, contributions_df, period, table_group_map)
+table_df, table_buffer_df                = logic.get_monthly_table(history_df, contributions_df, period, table_group_map, group_col="portfolio_id")
 contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, contributions_df, period)
 
 
