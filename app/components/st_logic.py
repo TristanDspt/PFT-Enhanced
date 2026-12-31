@@ -15,7 +15,7 @@ Règles d'architecture :
     optionnel `today` pour rester testables de façon déterministe.
 
 Constantes :
-- PORTFOLIO_TRI_TYPES / PRODUCT_TRI_TYPES : types de mouvement qui entrent dans
+- PORTFOLIO_TRI_TYPES / HOLDING_TRI_TYPES : types de mouvement qui entrent dans
     le calcul du TRI. La différence (TRANSFERT seulement côté produit) est
     voulue ; ne pas harmoniser sans valider l'impact sur les TRI affichés.
 - WRAPPER_GROUPS : catégories d'affichage → types d'enveloppe.
@@ -29,7 +29,7 @@ from core.constants import MovementType
 # --------------------------------------------------------------------------------
 
 PORTFOLIO_TRI_TYPES = (MovementType.APPORT, MovementType.ABONDEMENT)
-PRODUCT_TRI_TYPES = (MovementType.APPORT, MovementType.ABONDEMENT, MovementType.TRANSFERT)
+HOLDING_TRI_TYPES = (MovementType.APPORT, MovementType.ABONDEMENT, MovementType.TRANSFERT)
 
 # Regroupements d'affichage par type d'enveloppe
 WRAPPER_GROUPS = {
@@ -534,7 +534,7 @@ def get_portfolio_tri(
     return xirr(dates, amounts) * 100
 
 
-def get_product_tri(
+def get_holding_tri(
     df: pd.DataFrame,
     flows_df: pd.DataFrame,
     holding_ids: list[int],
@@ -561,7 +561,7 @@ def get_product_tri(
 
     for holding_id in holding_ids:
         flows = flows_df[
-            flows_df['movement_type'].isin(PRODUCT_TRI_TYPES)
+            flows_df['movement_type'].isin(HOLDING_TRI_TYPES)
             & (flows_df['holding_id'] == holding_id)
         ].sort_values('movement_date')
 
@@ -578,7 +578,7 @@ def get_product_tri(
     return tri
 
 
-def get_product_period_perf(
+def get_holding_period_perf(
     history_df: pd.DataFrame,
     period_df: pd.DataFrame,
     period: str,

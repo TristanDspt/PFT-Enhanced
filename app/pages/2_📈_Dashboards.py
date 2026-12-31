@@ -373,8 +373,8 @@ match selected_wrapper:
             st.divider()
 
             # Une colonne par fonds (hors période)
-            perf_funds_max = logic.get_product_period_perf(history_df, period_df, period='Max', start_date=None, holding_ids=fund_ids)
-            tri_funds      = logic.get_product_tri(df, flows_df, fund_ids)
+            perf_funds_max = logic.get_holding_period_perf(history_df, period_df, period='Max', start_date=None, holding_ids=fund_ids)
+            tri_funds      = logic.get_holding_tri(df, flows_df, fund_ids)
 
             for col, holding_id, name in zip(st.columns(len(fund_ids)), fund_ids, funds_df['asset_name']):
                 with col:
@@ -395,7 +395,7 @@ match selected_wrapper:
 
         if has_detail:
             # Carte du portefeuille, puis une par fonds
-            perf_funds = logic.get_product_period_perf(history_df, period_df, period, start_date, fund_ids)
+            perf_funds = logic.get_holding_period_perf(history_df, period_df, period, start_date, fund_ids)
             ptf_col, *fund_cols = st.columns(1 + len(fund_ids))
 
             with ptf_col:

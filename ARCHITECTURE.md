@@ -236,12 +236,12 @@ Le schéma est dans `db/schema/create_schema_v2.sql` (6 tables : `portfolio`, `a
 | `get_account_weights(df)` | df | `dict {etf, pee, savings}` |
 | `get_net_capital(df, holding_ids, tax_rates)` | df, list[int], dict | `dict {holding_id: net}` |
 | `get_portfolio_tri(df, flows_df, portfolio_ids, today=None)` | df, flows_df, list, Timestamp (optionnel) | `float` |
-| `get_product_tri(df, flows_df, holding_ids, today=None)` | df, flows_df, list, Timestamp (optionnel) | `dict {holding_id: float}` |
+| `get_holding_tri(df, flows_df, holding_ids, today=None)` | df, flows_df, list, Timestamp (optionnel) | `dict {holding_id: float}` |
 
 > ⚠️ `get_net_capital` prend `holding_ids` (`list[int]`) et `tax_rates` (`dict {type_enveloppe: taux}`, taux en fraction : `0.186` = 18,6 %), et retourne un `dict {holding_id: net}`. Les taux viennent de `TAX_RATES` (`core/config.py`, lu dans `settings/config.yaml`) et sont passés par la page. Le type d'enveloppe de chaque produit est lu dans la colonne `wrapper_type` de `df` : `ValueError` si ce type n'a pas de taux. Pas d'impôt s'il n'y a pas de plus-value.
 
 > ⚠️ `get_portfolio_tri` calcule le TRI pour une ou plusieurs **enveloppes** (`portfolio_id`) → `float`.
-> `get_product_tri` calcule le TRI pour un ou plusieurs **produits** (`holding_id`) → `dict {holding_id: float}`.
+> `get_holding_tri` calcule le TRI pour un ou plusieurs **produits** (`holding_id`) → `dict {holding_id: float}`.
 > ⚠️ Les fonctions de TRI sont pures : elles reçoivent `flows_df` (vue `view_tri_flows`, chargée une seule fois en haut de page) et filtrent elles-mêmes types de mouvement et ids.
 > Types retenus : `APPORT` + `ABONDEMENT` côté enveloppe, `APPORT` + `ABONDEMENT` + `TRANSFERT` côté produit. La différence est voulue.
 > `today` (défaut : date du jour) est la date du flux final ; le fixer rend le calcul déterministe pour les tests.
@@ -256,7 +256,7 @@ Le schéma est dans `db/schema/create_schema_v2.sql` (6 tables : `portfolio`, `a
 | `get_period_df(history_df, start_date)` | history_df, date | `DataFrame` |
 | `get_group_period_perf(history_df, period_df, start_date, period, ids, id_col="portfolio_id", capital_col="invested_capital")` | history_df, period_df, date, str, list, str, str | `dict {euro, pct}` |
 | `get_portfolio_period_perf(history_df, period_df, period, start_date, mapping)` | history_df, period_df, str, date, dict | `dict {nom: {euro, pct}, ...}` |
-| `get_product_period_perf(history_df, period_df, period, start_date, holding_ids)` | history_df, period_df, str, date, list | `dict {holding_id: {euro, pct}}` |
+| `get_holding_period_perf(history_df, period_df, period, start_date, holding_ids)` | history_df, period_df, str, date, list | `dict {holding_id: {euro, pct}}` |
 | `get_period_invested(history_df, period_df, period, start_date, holding_ids)` | history_df, period_df, str, date, list | `float` |
 | `get_monthly_table(history_df, contributions_df, period, group_map, group_col="portfolio_id")` | history_df, contributions_df, str, dict, str | `tuple (table_df, table_buffer_df)` |
 | `get_chart_data(table_buffer_df, contributions_df, period)` | table_buffer_df, contributions_df, str | `tuple (contributions_chart_df, capital_chart_df)` |
@@ -265,10 +265,10 @@ Le schéma est dans `db/schema/create_schema_v2.sql` (6 tables : `portfolio`, `a
 > - `table_df` : version nettoyée pour l'affichage (tri décroissant, 1er mois retiré)
 > - `table_buffer_df` : version avec le mois de buffer, pour `get_chart_data` (tri croissant, 1er mois conservé pour le calcul du `shift(1)`)
 
-> ⚠️ `get_group_period_perf`, `get_portfolio_period_perf`, `get_product_period_perf`, `get_period_invested` :
+> ⚠️ `get_group_period_perf`, `get_portfolio_period_perf`, `get_holding_period_perf`, `get_period_invested` :
 > si `snap_start['snapshot_date'] > start_date`, la période remonte avant le premier mouvement : elle est traitée comme « Max » (valeur totale).
 
-> `get_portfolio_period_perf` et `get_product_period_perf` appellent `get_group_period_perf` avec un seul id à la fois : le calcul n'existe qu'à cet endroit. Côté ligne de détention, la base est `invested_capital_with_transfers`.
+> `get_portfolio_period_perf` et `get_holding_period_perf` appellent `get_group_period_perf` avec un seul id à la fois : le calcul n'existe qu'à cet endroit. Côté ligne de détention, la base est `invested_capital_with_transfers`.
 
 > ⚠️ Les graphiques mensuels comptent en **mois civils**, alors que les KPI du journal de bord couvrent une période glissante : les deux ne portent pas exactement sur la même fenêtre. Le mois en cours est partiel.
 

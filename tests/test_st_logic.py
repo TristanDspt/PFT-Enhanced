@@ -74,12 +74,12 @@ def test_portfolio_tri_ignores_transfert():
     assert result == pytest.approx(13.0, abs=0.01)
 
 
-# ── get_product_tri ───────────────────────────────────────────────────────────────────────────────
+# ── get_holding_tri ───────────────────────────────────────────────────────────────────────────────
 
 def test_product_tri_simple_case(flows_df):
     """1000 € investis, 1100 € un an plus tard : TRI de 10 %."""
     df = pd.DataFrame({"holding_id": [1], "current_value": [1100.0]})
-    result = st_logic.get_product_tri(df, flows_df, [1], today=pd.Timestamp("2026-01-01"))
+    result = st_logic.get_holding_tri(df, flows_df, [1], today=pd.Timestamp("2026-01-01"))
     assert result[1] == pytest.approx(10.0, abs=0.01)
 
 
@@ -94,7 +94,7 @@ def test_product_tri_ignores_achat():
     })
     df = pd.DataFrame({"holding_id": [1], "current_value": [1100.0]})
 
-    result = st_logic.get_product_tri(df, flows, [1], today=pd.Timestamp("2026-01-01"))
+    result = st_logic.get_holding_tri(df, flows, [1], today=pd.Timestamp("2026-01-01"))
 
     assert result[1] == pytest.approx(10.0, abs=0.01)
 
@@ -111,7 +111,7 @@ def test_product_tri_includes_transfert():
     })
     df = pd.DataFrame({"holding_id": [2], "current_value": [330.0]})
 
-    result = st_logic.get_product_tri(df, flows, [2], today=pd.Timestamp("2026-01-01"))
+    result = st_logic.get_holding_tri(df, flows, [2], today=pd.Timestamp("2026-01-01"))
 
     assert result[2] == pytest.approx(10.0, abs=0.01)
 
@@ -298,7 +298,7 @@ def test_monthly_table_injected_and_market_perf():
     )
 
 
-# ── get_product_period_perf ─────────────────────────────────────────────────────────────────────
+# ── get_holding_period_perf ─────────────────────────────────────────────────────────────────────
 
 def test_product_period_perf_uses_capital_with_transfers():
     """
@@ -314,7 +314,7 @@ def test_product_period_perf_uses_capital_with_transfers():
         "employer_match":                  [0.0, 50.0, 0.0, 0.0],
     })
 
-    result = st_logic.get_product_period_perf(
+    result = st_logic.get_holding_period_perf(
         history_df, history_df, "3 Mois", pd.Timestamp("2026-01-31"), [4, 5, 6]
     )
 
