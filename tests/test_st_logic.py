@@ -58,7 +58,7 @@ def test_portfolio_tri_simple_case(flows_df):
 
 
 def test_portfolio_tri_ignores_transfert():
-    """Un transfert entre deux produits du même portefeuille ne change pas le TRI :
+    """Un transfert entre deux lignes du même portefeuille ne change pas le TRI :
     1000 € investis, 1130 € un an plus tard (800 + 330) : TRI de 13 %."""
     flows = pd.DataFrame({
         "portfolio_id":             [1, 1, 1],
@@ -76,14 +76,14 @@ def test_portfolio_tri_ignores_transfert():
 
 # ── get_holding_tri ───────────────────────────────────────────────────────────────────────────────
 
-def test_product_tri_simple_case(flows_df):
+def test_holding_tri_simple_case(flows_df):
     """1000 € investis, 1100 € un an plus tard : TRI de 10 %."""
     df = pd.DataFrame({"holding_id": [1], "current_value": [1100.0]})
     result = st_logic.get_holding_tri(df, flows_df, [1], today=pd.Timestamp("2026-01-01"))
     assert result[1] == pytest.approx(10.0, abs=0.01)
 
 
-def test_product_tri_ignores_achat():
+def test_holding_tri_ignores_achat():
     """Un flux ACHAT n'entre pas dans le TRI : même résultat qu'avec l'apport seul."""
     flows = pd.DataFrame({
         "portfolio_id":             [1, 1],
@@ -99,8 +99,8 @@ def test_product_tri_ignores_achat():
     assert result[1] == pytest.approx(10.0, abs=0.01)
 
 
-def test_product_tri_includes_transfert():
-    """Côté produit, un transfert entrant est un vrai flux :
+def test_holding_tri_includes_transfert():
+    """Côté ligne de détention, un transfert entrant est un vrai flux :
     300 € reçus par transfert, 330 € un an plus tard : TRI de 10 %."""
     flows = pd.DataFrame({
         "portfolio_id":             [1],
@@ -119,7 +119,7 @@ def test_product_tri_includes_transfert():
 # ── get_total_wealth ─────────────────────────────────────────────────────────────────────────────
 
 def test_total_wealth_includes_cash_and_inactive(global_df):
-    """Le patrimoine total additionne tous les produits, cash et inactifs compris."""
+    """Le patrimoine total additionne toutes les lignes, cash et inactives comprises."""
     assert st_logic.get_total_wealth(global_df) == pytest.approx(2800.0)
 
 
@@ -176,7 +176,7 @@ def test_account_totals_sums_each_envelope():
 
 
 def test_account_totals_ignores_inactive_products():
-    """Un produit inactif n'entre pas dans le total de son enveloppe, comme pour les poids."""
+    """Une ligne inactive n'entre pas dans le total de son enveloppe, comme pour les poids."""
     df = pd.DataFrame({
         "wrapper_type":  ["PEA", "PEA"],
         "is_active":     [True, False],
@@ -206,7 +206,7 @@ def test_account_weights_nominal_split():
 
 
 def test_account_weights_ignores_inactive_products():
-    """Un produit inactif n'entre ni dans le poids de son enveloppe ni dans le total :
+    """Une ligne inactive n'entre ni dans le poids de son enveloppe ni dans le total :
     500 € actifs sur 500 € de patrimoine actif = 100 %."""
     df = pd.DataFrame({
         "wrapper_type":  ["PEA", "PEA"],
@@ -300,7 +300,7 @@ def test_monthly_table_injected_and_market_perf():
 
 # ── get_holding_period_perf ─────────────────────────────────────────────────────────────────────
 
-def test_product_period_perf_uses_capital_with_transfers():
+def test_holding_period_perf_uses_capital_with_transfers():
     """
     Perf calculée par ligne, avec une base qui inclut les transferts et l'abondement.
     """

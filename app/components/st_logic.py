@@ -16,7 +16,7 @@ Règles d'architecture :
 
 Constantes :
 - PORTFOLIO_TRI_TYPES / HOLDING_TRI_TYPES : types de mouvement qui entrent dans
-    le calcul du TRI. La différence (TRANSFERT seulement côté produit) est
+    le calcul du TRI. La différence (TRANSFERT seulement côté ligne de détention) est
     voulue ; ne pas harmoniser sans valider l'impact sur les TRI affichés.
 - WRAPPER_GROUPS : catégories d'affichage → types d'enveloppe.
 """
@@ -390,7 +390,7 @@ def get_period_invested(
     holding_ids: list[int],
 ) -> float:
     """
-    Calcule le capital total injecté sur une liste de produits sur la période sélectionnée.
+    Calcule le capital total injecté sur une liste de lignes de détention sur la période sélectionnée.
     Gère les cas spéciaux "Début Mois" et "Max".
 
     ⚠️ Basé sur invested_capital (cumulatif) — calcule la variation entre snap_start et snap_end.
@@ -405,14 +405,14 @@ def get_period_invested(
         holding_ids (list): liste des holding_id à inclure — ex: [1, 7] pour PEA (ETF + cash)
 
     Returns:
-        float: somme du capital injecté sur les produits listés sur la période
+        float: somme du capital injecté sur les lignes listées sur la période
     """
     current_month_start = pd.Timestamp.now().replace(day=1).normalize()
 
     invested = 0
 
     for holding_id in holding_ids:
-        # Agrégation journalière pour ce produit sur la période
+        # Agrégation journalière pour cette ligne sur la période
         temp_df = (period_df.query("holding_id == @holding_id")
                     .groupby('snapshot_date')[['current_value', 'profit_eur', 'invested_capital', 'employer_match']]
                     .sum()
@@ -476,7 +476,7 @@ def get_net_capital(
     for holding_id in holding_ids:
         temp_df = df.query("holding_id == @holding_id and is_cash == False and is_active == True")
 
-        # Produit cash ou inactif : rien à calculer
+        # Ligne cash ou inactive : rien à calculer
         if temp_df.empty:
             net_capital[holding_id] = 0.0
             continue
@@ -541,11 +541,11 @@ def get_holding_tri(
     today: pd.Timestamp | None = None,
 ) -> dict[int, float]:
     """
-    Calcule le TRI (XIRR) annualisé de chaque produit d'une liste.
+    Calcule le TRI (XIRR) annualisé de chaque ligne de détention d'une liste.
 
-    Un XIRR indépendant est calculé par produit, sur ses propres flux
-    (APPORT, ABONDEMENT, TRANSFERT) et son propre capital actuel. Les produits
-    ne sont pas agrégés entre eux.
+    Un XIRR indépendant est calculé par ligne, sur ses propres flux
+    (APPORT, ABONDEMENT, TRANSFERT) et son propre capital actuel. Les lignes
+    ne sont pas agrégées entre elles.
 
     Args:
         df (DataFrame): view_portfolio_overview (snapshot instantané)
@@ -568,7 +568,7 @@ def get_holding_tri(
         amounts = flows['amount'].tolist()
         dates = flows['movement_date'].tolist()
 
-        # Flux final : capital actuel de CE produit à la date du jour
+        # Flux final : capital actuel de CETTE ligne à la date du jour
         capital = df.query("holding_id == @holding_id")['current_value'].sum()
         amounts.append(capital)
         dates.append(today)
@@ -586,7 +586,7 @@ def get_holding_period_perf(
     holding_ids: list[int],
 ) -> dict[int, dict[str, float]]:
     """
-    Calcule la performance de chaque produit sur la période sélectionnée.
+    Calcule la performance de chaque ligne de détention sur la période sélectionnée.
 
     Args:
         history_df (DataFrame): view_holding_history (complet, non filtré)

@@ -238,12 +238,12 @@ Le schéma est dans `db/schema/create_schema_v2.sql` (6 tables : `portfolio`, `a
 | `get_portfolio_tri(df, flows_df, portfolio_ids, today=None)` | df, flows_df, list, Timestamp (optionnel) | `float` |
 | `get_holding_tri(df, flows_df, holding_ids, today=None)` | df, flows_df, list, Timestamp (optionnel) | `dict {holding_id: float}` |
 
-> ⚠️ `get_net_capital` prend `holding_ids` (`list[int]`) et `tax_rates` (`dict {type_enveloppe: taux}`, taux en fraction : `0.186` = 18,6 %), et retourne un `dict {holding_id: net}`. Les taux viennent de `TAX_RATES` (`core/config.py`, lu dans `settings/config.yaml`) et sont passés par la page. Le type d'enveloppe de chaque produit est lu dans la colonne `wrapper_type` de `df` : `ValueError` si ce type n'a pas de taux. Pas d'impôt s'il n'y a pas de plus-value.
+> ⚠️ `get_net_capital` prend `holding_ids` (`list[int]`) et `tax_rates` (`dict {type_enveloppe: taux}`, taux en fraction : `0.186` = 18,6 %), et retourne un `dict {holding_id: net}`. Les taux viennent de `TAX_RATES` (`core/config.py`, lu dans `settings/config.yaml`) et sont passés par la page. Le type d'enveloppe de chaque ligne est lu dans la colonne `wrapper_type` de `df` : `ValueError` si ce type n'a pas de taux. Pas d'impôt s'il n'y a pas de plus-value.
 
 > ⚠️ `get_portfolio_tri` calcule le TRI pour une ou plusieurs **enveloppes** (`portfolio_id`) → `float`.
-> `get_holding_tri` calcule le TRI pour un ou plusieurs **produits** (`holding_id`) → `dict {holding_id: float}`.
+> `get_holding_tri` calcule le TRI pour une ou plusieurs **lignes de détention** (`holding_id`) → `dict {holding_id: float}`.
 > ⚠️ Les fonctions de TRI sont pures : elles reçoivent `flows_df` (vue `view_tri_flows`, chargée une seule fois en haut de page) et filtrent elles-mêmes types de mouvement et ids.
-> Types retenus : `APPORT` + `ABONDEMENT` côté enveloppe, `APPORT` + `ABONDEMENT` + `TRANSFERT` côté produit. La différence est voulue.
+> Types retenus : `APPORT` + `ABONDEMENT` côté enveloppe, `APPORT` + `ABONDEMENT` + `TRANSFERT` côté ligne de détention. La différence est voulue.
 > `today` (défaut : date du jour) est la date du flux final ; le fixer rend le calcul déterministe pour les tests.
 
 ### 2. Logique temporelle
@@ -372,7 +372,7 @@ Tests unitaires avec **pytest**, sur la logique de calcul et sur les contrôles 
 
 | Fichier | Rôle |
 | :--- | :--- |
-| `tests/test_st_logic.py` | Fonctions de `st_logic.py` : capital net, TRI (portefeuille et produit), performance des marchés, patrimoine total, poids par enveloppe, dates de période, tableau mensuel, performance par ligne sur une période |
+| `tests/test_st_logic.py` | Fonctions de `st_logic.py` : capital net, TRI (portefeuille et ligne de détention), performance des marchés, patrimoine total, poids par enveloppe, dates de période, tableau mensuel, performance par ligne sur une période |
 | `tests/test_constants.py` | Synchronisation entre `MovementType` (`core/constants.py`) et la contrainte `ck_movement_type` du schéma SQL |
 | `tests/test_seed_checks.py` | Contrôles du seed (`db/seed/checks.py`) : mouvements cohérents sans erreur, miroir manquant détecté, solde négatif détecté |
 | `tests/conftest.py` | Fixtures partagées entre fichiers (`flows_df`) |
