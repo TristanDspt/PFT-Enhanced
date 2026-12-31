@@ -329,6 +329,9 @@ def get_monthly_table_by_portfolio(
         tuple: (table_df, table_buffer_df)
     """
     months_count = get_months_count(period)
+    # « 1 Mois » : on affiche M-1 et M
+    if months_count == 1:
+        months_count = 2
     current_month_start = pd.Timestamp.now().replace(day=1).normalize()
     # Date de départ du tableau — inclut 1 mois de buffer pour permettre le calcul des évolutions m-1
     table_start_date = current_month_start - pd.DateOffset(months=months_count)
@@ -785,6 +788,9 @@ def get_monthly_table_by_product(
         tuple: (table_df, table_buffer_df)
     """
     months_count = get_months_count(period)
+    # « 1 Mois » : on affiche M-1 et M
+    if months_count == 1:
+        months_count = 2
     current_month_start = pd.Timestamp.now().replace(day=1).normalize()
     # Date de départ du tableau — inclut 1 mois de buffer pour permettre le calcul des évolutions m-1
     table_start_date = current_month_start - pd.DateOffset(months=months_count)
