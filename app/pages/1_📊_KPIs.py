@@ -254,8 +254,8 @@ display_df.index = display_df.index.map(lambda x: f"{french_months[x.month]} {x.
 
 # Format d'affichage complet — on filtre ensuite sur les colonnes réellement présentes
 full_format = {
-    'Total': "{:,.2f} €", 'Evo Patrimoine': "{:,.2f} €",
-    'Perf Marchés (€)': "{:,.2f} €", 'Perf Marchés (%)': "{:,.2f} %", 'Evo 12m (€)': "{:,.0f} €",
+    'Total': "{:,.2f} €", 'Evo Patrimoine': "{:,.2f} €", 'Injecté': "{:,.2f} €",
+    'Perf Marchés': "{:,.2f} €", 'Perf Marchés (%)': "{:,.2f} %", 'Evo 12m (€)': "{:,.0f} €",
     'Evo (%)': "{:.2f} %", 'Evo 12m (%)': "{:.1f} %"
 }
 # Une colonne en euros par enveloppe, quel que soit son nom
@@ -270,7 +270,7 @@ st.dataframe(
     # Coloration conditionnelle : rouge si négatif, vert si positif
     .map(
         lambda x: 'color: #ff4b4b' if x < 0 else 'color: #09ab3b',
-        subset=[c for c in ['Evo Patrimoine', 'Evo (%)', 'Perf Marchés (€)', 'Perf Marchés (%)'] if c in display_df.columns]
+        subset=[c for c in ['Evo Patrimoine', 'Evo (%)', 'Perf Marchés', 'Perf Marchés (%)'] if c in display_df.columns]
     ),
     column_config={"Mois": st.column_config.Column(width=140)},
     width='stretch',

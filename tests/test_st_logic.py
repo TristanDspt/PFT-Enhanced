@@ -273,3 +273,26 @@ def test_period_df_keeps_rows_from_start_date():
 
     assert len(result) == 2
     assert result["current_value"].tolist() == [200.0, 300.0]
+
+
+# ── get_monthly_table_by_portfolio ──────────────────────────────────────────────────────────────
+
+def test_monthly_table_injected_and_market_perf():
+    """
+    L'apport tombe sur le bon mois, et Evo Patrimoine = Injecté + Perf Marchés.
+    """
+    history_df = pd.DataFrame({
+        "portfolio_id":     1,
+        "snapshot_date":    pd.to_datetime(["2026-01-31", "2026-02-28", "2026-03-31"]),
+        "current_value":    [1000.0, 1080.0, 1100.0],
+        "invested_capital": [1000.0, 1050.0, 1050.0],
+    })
+    contributions_df = pd.DataFrame({"month_end": ["2026-02-28"], "net_contribution": [50.0]})
+
+    table_df, _ = st_logic.get_monthly_table_by_portfolio(history_df, contributions_df, "Max", {1: "ETF"})
+
+    # Tri décroissant : mars puis février
+    assert table_df["Injecté"].tolist() == [0.0, 50.0]
+    assert table_df["Evo Patrimoine"].tolist() == pytest.approx(
+        (table_df["Injecté"] + table_df["Perf Marchés"]).tolist()
+    )

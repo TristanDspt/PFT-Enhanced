@@ -365,10 +365,11 @@ def get_monthly_table_by_portfolio(
     contributions_df['month_end'] = contributions_df['month_end'].apply(lambda x: pd.Timestamp(x).replace(tzinfo=None).normalize())
     contributions_df = contributions_df.set_index('month_end')
     monthly_invested = contributions_df['net_contribution'].reindex(table_df.index, fill_value=0)
+    table_df['Injecté'] = monthly_invested
 
     # Perf marchés = variation patrimoine - argent injecté ce mois
-    table_df['Perf Marchés (€)'] = table_df['Evo Patrimoine'] - monthly_invested
-    table_df['Perf Marchés (%)'] = (table_df['Perf Marchés (€)'] / table_df['Total'].shift(1)) * 100
+    table_df['Perf Marchés'] = table_df['Evo Patrimoine'] - monthly_invested
+    table_df['Perf Marchés (%)'] = (table_df['Perf Marchés'] / table_df['Total'].shift(1)) * 100
 
     # Colonnes glissantes sur 12 mois (activées via toggle dans Home.py)
     table_df['Evo 12m (€)'] = table_df['Total'] - table_df['Total'].shift(12)
@@ -380,7 +381,7 @@ def get_monthly_table_by_portfolio(
 
     # Ordre d'affichage : enveloppes dynamiques (dédupliquées) + colonnes fixes
     column_order = list(dict.fromkeys(portfolio_name_map.values())) + [
-        'Total', 'Evo Patrimoine', 'Evo (%)', 'Perf Marchés (€)', 'Perf Marchés (%)', 'Evo 12m (€)', 'Evo 12m (%)'
+        'Total', 'Evo Patrimoine', 'Evo (%)', 'Injecté', 'Perf Marchés', 'Perf Marchés (%)', 'Evo 12m (€)', 'Evo 12m (%)'
         ]
 
     # On n'affiche une enveloppe que si elle a des données non nulles
@@ -472,7 +473,7 @@ def get_chart_data(
 
     # Perf marchés en % : variation mensuelle du patrimoine / total du mois précédent
     # Le shift(1) utilise le mois de buffer — c'est pour ça qu'on a besoin de table_buffer_df
-    capital_chart_df['perf_graph'] = (capital_chart_df['Perf Marchés (€)'] / capital_chart_df['Total'].shift(1)) * 100
+    capital_chart_df['perf_graph'] = (capital_chart_df['Perf Marchés'] / capital_chart_df['Total'].shift(1)) * 100
 
     # Réindexation en début de mois pour aligner avec contributions_chart_df
     capital_chart_df.index = capital_chart_df.index.to_period('M').to_timestamp()
