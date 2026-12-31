@@ -28,7 +28,7 @@ Spécifications fonctionnelles de l'application sous forme de user stories. Chaq
 1. *Quand* j'ouvre la page, *alors* je vois patrimoine total, performance marchés, TRI global, répartition par enveloppe, tableau mensuel et graphique.
 2. *Quand* je change la période, *alors* le journal de bord, le tableau et le graphique se recalculent, pas les KPI généraux.
 
-**Critères** : valeurs conformes aux vues SQL et à `st_logic.py` ; avertissement si le cash en attente dépasse un seuil. Accessibilité : A1, A2, A3, A4.
+**Critères** : valeurs conformes aux vues SQL et à `logic/` ; avertissement si le cash en attente dépasse un seuil. Accessibilité : A1, A2, A3, A4.
 
 ## US2 : Consulter le dashboard d'une enveloppe
 

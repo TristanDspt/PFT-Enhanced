@@ -30,7 +30,7 @@
 - **Alternatives** : Podman, installation native des services — écartées : Docker est le standard du marché, vu en cours, et rend la stack reproductible en une commande (la stack big data en natif sous Windows serait ingérable).
 
 ## pytest — novembre 2026
-- **Choix / usage dans PFT** : framework de tests du projet, prévu pour les tests des fonctions pures de `st_logic.py` (#9) puis lancé en CI (#10).
+- **Choix / usage dans PFT** : framework de tests du projet, prévu pour les tests des fonctions pures de `logic/` (#9) puis lancé en CI (#10).
 - **Source** : [Documentation officielle pytest](https://docs.pytest.org/) — ★★★
 - **Description** : framework de tests Python : des fonctions préfixées `test_` contenant des `assert`, découvertes et lancées automatiquement par la commande `pytest`.
 - **Alternatives** : unittest (bibliothèque standard Python) — écarté : pytest demande moins de code (un simple `assert` au lieu des méthodes `assertEqual`…), propose des fixtures pour préparer les données de test, et c'est l'outil vu en cours et le plus répandu.

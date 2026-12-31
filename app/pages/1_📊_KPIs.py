@@ -10,7 +10,7 @@ sur la période choisie (slider), le tableau mensuel et le graphique global.
 Architecture :
 - Les données sont chargées en haut de page via app/components/database.py
     (vues SQL + flux pour les TRI), puis passées aux fonctions de logique.
-- Aucun calcul ici : tout vient de st_logic.py.
+- Aucun calcul ici : tout vient de logic/.
 - Aucune figure construite ici : tout vient de st_charts.py.
 - La page ne contient que : chargement, sidebar, appels de fonctions et
     affichage Streamlit.
@@ -19,8 +19,8 @@ Architecture :
 import streamlit as st
 
 import app.components.database as db
+import app.components.logic as logic
 import app.components.st_charts as charts
-import app.components.st_logic as logic
 
 # ── 1. CONFIGURATION PAGE ───────────────────────────────────────────────────────────────────────────────
 

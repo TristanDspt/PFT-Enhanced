@@ -22,7 +22,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 # Faux positifs : ruff ne voit pas les @variables utilisées dans DataFrame.query()
-"app/components/st_logic.py" = ["F841"]
+"app/components/logic/*.py" = ["F841"]
 
 # --------------------------------------------------------------------------------
 

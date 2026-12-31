@@ -1,4 +1,4 @@
--- Flux utiles au calcul des TRI. Le tri fin par type se fait dans st_logic.py
+-- Flux utiles au calcul des TRI. Le tri fin par type se fait dans logic/
 CREATE OR REPLACE VIEW view_tri_flows AS
 SELECT
     h.portfolio_id,

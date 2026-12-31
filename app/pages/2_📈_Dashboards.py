@@ -13,7 +13,7 @@ Architecture :
 - Les données sont chargées une seule fois en haut de page via
     app/components/database.py (vues SQL + flux pour les TRI), puis filtrées
     par enveloppe dans chaque `case`.
-- Aucun calcul ici : tout vient de st_logic.py.
+- Aucun calcul ici : tout vient de logic/.
 - Aucune figure construite ici : tout vient de st_charts.py.
 - La page ne contient que : chargement, sidebar, appels de fonctions et
     affichage Streamlit.
@@ -22,8 +22,8 @@ Architecture :
 import streamlit as st
 
 import app.components.database as db
+import app.components.logic as logic
 import app.components.st_charts as charts
-import app.components.st_logic as logic
 from core.config import TAX_RATES
 
 # ── 1. CONFIGURATION PAGE ───────────────────────────────────────────────────────────────────────────────
