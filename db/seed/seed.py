@@ -64,7 +64,7 @@ def build_movements(quotes: dict[str, dict[date, float]], rng: random.Random) ->
     
     return (
         generate_broker_movements("PEA", "S&P 500", "Cash PEA", quotes["S&P 500"], months, rng, 200, 400)
-        + generate_broker_movements("CTO", "Gold", "Cash CTO", quotes["Gold"], months, rng, 100, 250)
+        + generate_broker_movements("CTO", "GOLD", "Cash CTO", quotes["GOLD"], months, rng, 100, 250)
         + generate_pee_movements("PEE", PEE_FUNDS, quotes, pee_months, rng)
         + generate_savings_movements("Livrets", SAVINGS_ACCOUNTS, months, rng)
     )

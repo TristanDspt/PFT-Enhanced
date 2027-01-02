@@ -49,7 +49,7 @@ La logique est **strictement séparée** de l'affichage :
 
 | Fichier | Rôle |
 | :--- | :--- |
-| `app/main.py` | Point d'entrée Streamlit |
+| `app/main.py` | Point d'entrée Streamlit : navigation entre les pages et bandeau « Mode démo » |
 | `app/components/database.py` | Requêtes de l'application : chargement des vues SQL en DataFrame (`get_view`) et des cours d'un actif (`get_asset_quotes`), avec cache Streamlit |
 | `app/components/logic/` | Toute la logique métier (calculs, transformations), zéro Streamlit. `__init__.py` réexporte toutes les fonctions : les appels se font via `logic.xxx()` |
 | `app/components/logic/overview.py` | Patrimoine, totaux et poids par catégorie, performance des marchés, capital net |
@@ -68,8 +68,10 @@ La logique est **strictement séparée** de l'affichage :
 | `pipelines/etl/import_bank_files.py` | ETL : fonds d'épargne salariale (fichiers CSV / Excel téléchargés) |
 | `db/schema/` | Schéma de la base |
 | `db/views/` | Vues SQL (sources de données de l'application) |
+| `db/migrations/migrate_v1_to_v2.py` | Migration des données de la base v1 vers la base v2 |
 | `db/seed/` | Données fictives et reproductibles de la base DEMO : script de seed, cotations figées |
 | `settings/` | Réglages non secrets, et modèle des réglages personnels |
+| `.github/workflows/ci.yaml` | CI : lint ruff et tests pytest (voir `docs/ci.md`) |
 
 ---
 
@@ -103,7 +105,7 @@ La logique est **strictement séparée** de l'affichage :
 ├── db/
 │   ├── schema/                ← Schéma de la base
 │   ├── views/                 ← Vues SQL
-│   ├── migrations/            ← (réservé)
+│   ├── migrations/            ← migrate_v1_to_v2.py
 │   └── seed/                  ← Données fictives de la base DEMO
 │       ├── structure.py       ← Période, chemin du CSV, portefeuilles, actifs, détentions, comptes (en dur)
 │       ├── fetch_quotes.py    ← Cotations (Yahoo + VL fictive du PEE) → data/quotes.csv
@@ -121,9 +123,13 @@ La logique est **strictement séparée** de l'affichage :
 ├── logs/                      ← Journaux des scripts, un sous-dossier par environnement (ignoré par git)
 ├── tests/                     ← tests unitaires (pytest)
 ├── docker/                    ← (réservé)
-├── .github/workflows/         ← (réservé : CI)
-├── docs/conception/           ← Cahier des charges, user stories, wireframes
-├── docs/images/               ← Assets visuels
+├── .github/workflows/         ← CI (ci.yaml)
+├── docs/
+│   ├── conception/            ← Cahier des charges, specs techniques, user stories, wireframes
+│   ├── merise/                ← Modèle de données
+│   ├── images/                ← Assets visuels
+│   ├── ci.md                  ← Intégration continue
+│   └── veille.md              ← Veille technologique
 ├── .env.example               ← Modèle des variables d'environnement
 ├── .gitignore
 ├── ARCHITECTURE.md
@@ -174,6 +180,8 @@ Le fichier `.env` n'est jamais versionné. Copier `.env.example` en `.env`, puis
 | `LOGS_DIR` | `logs/demo/` ou `logs/prod/`, selon l'environnement actif |
 | `DOWNLOADS_DIR` | Dossier des fichiers bancaires (`db/seed/bank/` en DEMO) |
 | `BANK_CONFIG_PATH` | Fichier `bank.yaml` de l'environnement actif |
+| `CONFIG_PATH` | Fichier `settings/config.yaml` |
+| `CONFIG`, `TAX_RATES` | Contenu de `config.yaml`, et taux d'imposition validés |
 
 Une variable obligatoire absente ou vide arrête l'application au démarrage avec un message explicite, plutôt qu'à la première requête.
 
@@ -233,6 +241,24 @@ Le schéma est dans `db/schema/create_schema_v2.sql` (6 tables : `portfolio`, `a
 
 ---
 
+## Migration v1 → v2
+
+`db/migrations/migrate_v1_to_v2.py` copie les données d'une base v1 (schéma FR) vers la base v2 ciblée par le bloc `PROD` du `.env`.
+
+```
+python -m db.migrations.migrate_v1_to_v2 --source <base v1> [--reset]
+```
+
+La base v2 doit exister, même vide : le script crée les tables si elles manquent et crée ou remplace les vues.
+
+- **Source en lecture seule**, sur le même serveur et avec les mêmes identifiants que la base v2.
+- **Tout ou rien** : une seule transaction, annulée à la première erreur ou au premier écart de comptage.
+- **Relance** : une base déjà remplie est refusée sans `--reset`, qui vide les tables (sauf `app_user`) et écrase les saisies faites depuis.
+- **Correspondance** : un produit v1 donne un actif (unique par ticker, sinon par nom) et une ligne de détention.
+- **Noms** : `ASSET_RENAMES` raccourcit certains noms d'actifs, qui servent de libellés dans l'app. Les clés de `settings/bank.yaml` reprennent ces noms.
+
+---
+
 ## logic/ — Fonctions
 
 Les trois modules sont indépendants les uns des autres.
@@ -280,7 +306,7 @@ Les trois modules sont indépendants les uns des autres.
 | Fonction | Entrée | Sortie |
 | :--- | :--- | :--- |
 | `get_months_count(period)` | `str` | `int` |
-| `get_start_date(period)` | `str` | `pd.Timestamp` (normalisé à minuit) |
+| `get_start_date(period, today=None)` | `str`, Timestamp (optionnel) | `pd.Timestamp` (normalisé à minuit) |
 | `get_period_df(history_df, start_date)` | history_df, date | `DataFrame` |
 | `get_monthly_contributions(contributions_df, ids=None, id_col="portfolio_id", value_col="net_contribution")` | contributions_df, list, str, str | `DataFrame` (`month_end`, `net_contribution`) |
 | `get_monthly_table(history_df, contributions_df, period, group_map, group_col="portfolio_id")` | history_df, contributions_df, str, dict, str | `tuple (table_df, table_buffer_df)` |
@@ -299,8 +325,9 @@ Les trois modules sont indépendants les uns des autres.
 | Fonction | Entrée | Sortie |
 | :--- | :--- | :--- |
 | `apply_style(fig)` | `go.Figure` | `None` (modifie en place) |
-| `make_donuts(df, names, values, color_discrete_map, rotation, center_label, weight, height)` | DataFrame + paramètres visuels | `go.Figure` |
-| `make_global_chart(contributions_chart_df, capital_chart_df)` | 2 DataFrames | `go.Figure` |
+| `make_donuts(df, names, values, color_discrete_map, center_label, rotation=None, weight=None, height=200)` | DataFrame + paramètres visuels | `go.Figure` |
+| `make_global_chart(contributions_chart_df, capital_chart_df, title=None)` | 2 DataFrames, str | `go.Figure` |
+| `compute_rotation(values, target_angle=0)` | valeurs, angle | angle de rotation d'un donut |
 
 > ⚠️ `make_donuts` : `weight` est optionnel (défaut `None`). S'il est absent, le libellé central s'affiche sans valeur en %. Le paramètre `height` (défaut `200`) contrôle la hauteur en pixels.
 
@@ -336,7 +363,7 @@ table_df, table_buffer_df = logic.get_monthly_table(...)
 contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, ...)
 
 # 7. Affichage : st.metric, donuts (charts.make_donuts), graphique (charts.make_global_chart)
-#    Le graphique est masqué si la période est trop courte ("1 Mois", "15 Jours", "Début Mois")
+#    Le graphique est masqué si la période est trop courte ("1 Mois", "Début Mois")
 ```
 
 ---
@@ -392,7 +419,7 @@ Tests unitaires avec **pytest**, sur la logique de calcul et sur les contrôles 
 
 | Fichier | Rôle |
 | :--- | :--- |
-| `tests/test_logic.py` | Fonctions de `logic/` : capital net, TRI (portefeuille et ligne de détention), performance des marchés, patrimoine total, poids par enveloppe, dates de période, tableau mensuel, apports mensuels, performance par ligne sur une période |
+| `tests/test_logic.py` | Fonctions de `logic/` : capital net, TRI (portefeuille et ligne de détention), performance des marchés, patrimoine total, poids par enveloppe, dates de période, tableau mensuel, apports mensuels, performance par ligne sur une période, données des donuts |
 | `tests/test_constants.py` | Synchronisation entre `MovementType` (`core/constants.py`) et la contrainte `ck_movement_type` du schéma SQL |
 | `tests/test_seed_checks.py` | Contrôles du seed (`db/seed/checks.py`) : mouvements cohérents sans erreur, miroir manquant détecté, solde négatif détecté |
 | `tests/conftest.py` | Fixtures partagées entre fichiers (`flows_df`) |

@@ -20,7 +20,7 @@ PORTFOLIOS = [
 
 ASSETS = [
     {"asset_name": "S&P 500", "ticker": "ESE.PA", "is_cash": False},
-    {"asset_name": "Gold", "ticker": "EGLN.L", "is_cash": False},
+    {"asset_name": "GOLD", "ticker": "EGLN.L", "is_cash": False},
     {"asset_name": "Fonds PEE Actions", "ticker": None, "is_cash": False},
     {"asset_name": "Fonds PEE Obligations", "ticker": None, "is_cash": False},
     {"asset_name": "Cash PEA", "ticker": None, "is_cash": True},
@@ -33,7 +33,7 @@ ASSETS = [
 HOLDINGS = [
     ("PEA", "S&P 500"),
     ("PEA", "Cash PEA"),
-    ("CTO", "Gold"),
+    ("CTO", "GOLD"),
     ("CTO", "Cash CTO"),
     ("PEE", "Fonds PEE Actions"),
     ("PEE", "Fonds PEE Obligations"),

@@ -129,7 +129,7 @@ match selected_wrapper:
 
         fig = charts.make_donuts(
             df=donut_df, names='asset_name', values='current_value',
-            color_discrete_map={"S&P 500": "#822A2A", "Gold": "#D3AF37"},
+            color_discrete_map={"S&P 500": "#822A2A", "GOLD": "#D3AF37"},
             center_label="Poids ETF", height=194
         )
 

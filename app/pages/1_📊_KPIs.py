@@ -184,7 +184,7 @@ savings_donut_df = logic.get_donut_data(df, logic.WRAPPER_GROUPS["savings"], "as
 # Un nom absent de la palette prend une couleur par défaut de Plotly
 fig_etf = charts.make_donuts(
     df=etf_donut_df, names='asset_name', values='current_value',
-    color_discrete_map={"S&P 500": "#822A2A", "Gold": "#D3AF37"},
+    color_discrete_map={"S&P 500": "#822A2A", "GOLD": "#D3AF37"},
     center_label="ETF", weight=weights['etf']
 )
 fig_pee = charts.make_donuts(

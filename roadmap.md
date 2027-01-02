@@ -109,7 +109,7 @@
 - [ ] Script d'agrégation : entrées corrompues, doublons, homogénéisation (dates, devises) + doc — C3 · #28
 - [ ] Script d'import en BDD + doc versionnée à la racine — C4 · #29
 - [ ] **Bascule v1 → v2** (en une seule fois) — #30 :
-  - [ ] Script de migration des vraies données (schéma v1 FR → schéma v2 EN) dans `db/migrations/` — C3, C4
+  - [x] Script de migration des vraies données (schéma v1 FR → schéma v2 EN) dans `db/migrations/` — C3, C4
   - [ ] Tâches planifiées (update des cours, backup BDD) repointées vers PFT-Enhanced + chemins des `.bat` / `.vbs` mis à jour
   - [ ] Backup vérifié avant et après la bascule
 
