@@ -125,7 +125,7 @@ match selected_wrapper:
         tri              = logic.get_portfolio_tri(df, flows_df, etf_ids)
 
         # DONUT — une part par titre (le cash est exclu)
-        donut_df = etf_df.query("is_cash == False").groupby('asset_name')['current_value'].sum().reset_index()
+        donut_df = logic.get_donut_data(etf_df, etf_wrappers, "asset_name", exclude_cash=True)
 
         fig = charts.make_donuts(
             df=donut_df, names='asset_name', values='current_value',
@@ -308,9 +308,9 @@ match selected_wrapper:
 # DASH PEE (un fonds : cours ; plusieurs fonds : détail par fonds)
 
     case "PEE":
-        portfolio_df   = df.query("portfolio_id == @selected_id")
-        funds_df = portfolio_df.query("is_cash == False and is_active == True").sort_values('holding_id')
-        fund_ids = funds_df['holding_id'].tolist()
+        portfolio_df = df.query("portfolio_id == @selected_id")
+        funds_df     = portfolio_df.query("is_cash == False and is_active == True").sort_values('holding_id')
+        fund_ids     = funds_df['holding_id'].tolist()
 
         has_detail = len(fund_ids) > 1
         if not has_detail:

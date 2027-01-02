@@ -1,4 +1,4 @@
-# tests/telogic.py
+# tests/test_logic.py
 
 import pandas as pd
 import pytest
@@ -347,3 +347,23 @@ def test_monthly_contributions_sums_by_month_and_filters():
         contributions_df, [1], id_col="holding_id", value_col="net_contribution_with_transfers"
     )
     assert result["net_contribution"].tolist() == [120.0, 10.0]
+
+
+# ── get_donut_data ──────────────────────────────────────────────────────────────────────────────
+
+def test_donut_data_sums_by_name_and_can_exclude_cash():
+    """
+    Seules les enveloppes demandées sont gardées, sommées par nom, avec ou sans le cash.
+    """
+    df = pd.DataFrame({
+        "wrapper_type":  ["PEA", "CTO", "PEA", "PEE"],
+        "asset_name":    ["ETF", "ETF", "Cash", "Fonds"],
+        "is_cash":       [False, False, True, False],
+        "current_value": [100.0, 50.0, 20.0, 999.0],
+    })
+
+    result = logic.get_donut_data(df, ["PEA", "CTO"], "asset_name", exclude_cash=True)
+    assert result.to_dict("list") == {"asset_name": ["ETF"], "current_value": [150.0]}
+
+    result = logic.get_donut_data(df, ["PEA", "CTO"], "asset_name")
+    assert result.to_dict("list") == {"asset_name": ["Cash", "ETF"], "current_value": [20.0, 150.0]}

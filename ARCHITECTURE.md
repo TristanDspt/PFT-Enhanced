@@ -244,6 +244,7 @@ Les trois modules sont indépendants les uns des autres.
 | `get_account_totals(df)` | df | `dict {etf, pee, savings}` (montants) |
 | `get_account_weights(df)` | df | `dict {etf, pee, savings}` |
 | `get_net_capital(df, holding_ids, tax_rates)` | df, list[int], dict | `dict {holding_id: net}` |
+| `get_donut_data(df, wrappers, names_col, exclude_cash=False)` | df, list, str, bool | `DataFrame` (`names_col`, `current_value`) |
 
 > ⚠️ `get_net_capital` prend `holding_ids` (`list[int]`) et `tax_rates` (`dict {type_enveloppe: taux}`, taux en fraction : `0.186` = 18,6 %), et retourne un `dict {holding_id: net}`. Les taux viennent de `TAX_RATES` (`core/config.py`, lu dans `settings/config.yaml`) et sont passés par la page. Le type d'enveloppe de chaque ligne est lu dans la colonne `wrapper_type` de `df` : `ValueError` si ce type n'a pas de taux. Pas d'impôt s'il n'y a pas de plus-value.
 

@@ -176,12 +176,9 @@ with col3:
     )
 
 # DONUTS — une part par portefeuille (ETF, PEE), une part par livret
-etf_wrappers = logic.WRAPPER_GROUPS["etf"]
-etf_donut_df = df.query("wrapper_type in @etf_wrappers and is_cash == False").groupby('asset_name')['current_value'].sum().reset_index()
-
-pee_donut_df = df.query("wrapper_type == 'PEE'").groupby('portfolio_name')['current_value'].sum().reset_index()
-
-savings_donut_df = df.query("wrapper_type == 'LIVRET'").groupby('asset_name')['current_value'].sum().reset_index()
+etf_donut_df     = logic.get_donut_data(df, logic.WRAPPER_GROUPS["etf"], "asset_name", exclude_cash=True)
+pee_donut_df     = logic.get_donut_data(df, logic.WRAPPER_GROUPS["pee"], "portfolio_name")
+savings_donut_df = logic.get_donut_data(df, logic.WRAPPER_GROUPS["savings"], "asset_name")
 
 # Création des 3 donuts via st_charts (même fonction, params différents)
 # Un nom absent de la palette prend une couleur par défaut de Plotly

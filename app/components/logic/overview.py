@@ -148,3 +148,28 @@ def get_net_capital(
         net_capital[holding_id] = current_capital - tax
 
     return net_capital
+
+
+def get_donut_data(
+    df: pd.DataFrame,
+    wrappers: list[str],
+    names_col: str,
+    exclude_cash: bool = False,
+) -> pd.DataFrame:
+    """
+    Prépare les données d'un donut : capital actuel sommé par nom.
+
+    Args:
+        df (DataFrame): view_portfolio_overview (ou sous-ensemble filtré)
+        wrappers (list): types d'enveloppe à garder
+        names_col (str): colonne qui définit les parts du donut
+        exclude_cash (bool): si True, ignore les lignes cash
+
+    Returns:
+        DataFrame: colonnes names_col et 'current_value'
+    """
+    donut_df = df[df["wrapper_type"].isin(wrappers)]
+    if exclude_cash:
+        donut_df = donut_df[donut_df["is_cash"] == False]
+
+    return donut_df.groupby(names_col)["current_value"].sum().reset_index()
