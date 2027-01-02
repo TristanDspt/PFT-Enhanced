@@ -3,6 +3,9 @@
 """
 Point d'entrée pour l'application streamlit
 python -m streamlit run app/main.py
+
+$env:ENVIRONMENT="PROD"; python -m streamlit run app/main.py -> Force la PROD
+$env:ENVIRONMENT="DEMO"; python -m streamlit run app/main.py -> Force la DEMO
 """
 
 import streamlit as st
