@@ -105,7 +105,7 @@
 - [ ] Requêtes d'extraction documentées (PostgreSQL + big data) : filtres, jointures, optimisations — C2 · #26
 
 **2.5 ETL & agrégation**
-- [ ] ETL existants (APIs + import CSV) remis au standard : fonctions + `main()`, logger dédié (`LOG015`), gestion d'erreurs, dédoublonnage de `type` dans `bank.yaml` — C1 · #27
+- [x] ETL existants (APIs + import CSV) remis au standard : fonctions + `main()`, logger dédié (`LOG015`), gestion d'erreurs, dédoublonnage de `type` dans `bank.yaml` — C1 · #27
 - [ ] Script d'agrégation : entrées corrompues, doublons, homogénéisation (dates, devises) + doc — C3 · #28
 - [ ] Script d'import en BDD + doc versionnée à la racine — C4 · #29
 - [ ] **Bascule v1 → v2** (en une seule fois) — #30 :

@@ -1,4 +1,4 @@
-# pipelines/etl/update_price.py
+# pipelines/etl/update_quotes.py
 
 import logging
 import sys
@@ -108,7 +108,7 @@ def main() -> int:
     Returns:
         int: Code de sortie (0 si tout va bien, 1 sinon).
     """
-    setup_logging(config.LOGS_DIR / "update_price.log")
+    setup_logging(config.LOGS_DIR / "update_quotes.log")
     logger.info("-" * 50)
     logger.info("Démarrage de la mise à jour des cours.")
     engine = None

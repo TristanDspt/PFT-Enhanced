@@ -1,4 +1,4 @@
-# pipelines/etl/update_pee.py
+# pipelines/etl/import_bank_files.py
 
 import logging
 import sys
@@ -134,7 +134,7 @@ def main() -> int:
     Returns:
         int: Code de sortie (0 si tout va bien, 1 sinon).
     """
-    setup_logging(config.LOGS_DIR / "update_pee.log")
+    setup_logging(config.LOGS_DIR / "import_bank_files.log")
     logger.info("-" * 50, extra={"file_only": True})
     logger.info("Démarrage de l'import des fichiers bancaires.", extra={"file_only": True})
     engine = None

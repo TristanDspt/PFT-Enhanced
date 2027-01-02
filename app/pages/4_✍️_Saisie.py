@@ -92,10 +92,10 @@ with st.sidebar:
 
     st.divider()
 
-    # Bouton de mise à jour manuelle des fonds PEE (lance update_pee.py en subprocess)
+    # Bouton de mise à jour manuelle des fonds PEE (lance import_bank_files.py en subprocess)
     if st.button("🔄 MAJ PEE"):
         result = subprocess.run(
-            [sys.executable, "-m", "pipelines.etl.update_pee"],
+            [sys.executable, "-m", "pipelines.etl.import_bank_files"],
             capture_output=True, text=True,
             cwd=config.PROJECT_ROOT,
         )

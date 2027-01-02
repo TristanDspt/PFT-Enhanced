@@ -142,7 +142,7 @@ Trait plein : existant. Pointillé : à venir (phases 2 à 4). Bleu : zone de st
 
 ```mermaid
 flowchart LR
-    YF["Yahoo Finance"] --> ETL["Scripts ETL<br/>update_price, update_pee"]
+    YF["Yahoo Finance"] --> ETL["Scripts ETL<br/>update_quotes, import_bank_files"]
     FIC["Fichiers CSV / Excel du PEE"] --> ETL
     ETL --> PG[("PostgreSQL")]
     ETL --> LOG[/"Journaux logs/"/]

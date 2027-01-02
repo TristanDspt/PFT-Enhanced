@@ -51,7 +51,7 @@ def setup_logging(log_file: Path) -> None:
     Returns:
         None: La configuration s'applique au logger racine.
     """
-    log_file.parent.mkdir(exist_ok=True)
+    log_file.parent.mkdir(parents=True, exist_ok=True)
     # Écran : le message seul, sans les lignes réservées au fichier
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setFormatter(logging.Formatter("%(message)s"))

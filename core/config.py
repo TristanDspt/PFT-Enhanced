@@ -120,7 +120,7 @@ if ENVIRONMENT not in ("DEMO", "PROD"):
 
 PROJECT_ROOT = find_project_root()
 DATA_RAW_DIR = PROJECT_ROOT / "data" / "raw"
-LOGS_DIR = PROJECT_ROOT / "logs"
+LOGS_DIR = PROJECT_ROOT / "logs" / ENVIRONMENT.lower()
 # Fichiers bancaires : en DEMO, tout vient du jeu fictif versionné
 DEMO_BANK_DIR = PROJECT_ROOT / "db" / "seed" / "bank"
 

@@ -63,9 +63,9 @@ La logique est **strictement séparée** de l'affichage :
 | `core/config.py` | Configuration : environnement actif, chemins, paramètres de connexion |
 | `core/db_engine.py` | Création de l'engine SQLAlchemy, sans dépendance à Streamlit |
 | `core/constants.py` | Enum des valeurs partagées entre couches et présentes en base (`MovementType` : types de mouvement) |
-| `core/utils.py` | Fonctions utilitaires partagées (`load_yaml`) |
-| `pipelines/etl/update_price.py` | ETL : cours boursiers (yfinance) |
-| `pipelines/etl/update_pee.py` | ETL : fonds d'épargne salariale (fichiers CSV / Excel téléchargés) |
+| `core/utils.py` | Fonctions utilitaires partagées (`load_yaml`, `setup_logging`) |
+| `pipelines/etl/update_quotes.py` | ETL : cours boursiers (yfinance) |
+| `pipelines/etl/import_bank_files.py` | ETL : fonds d'épargne salariale (fichiers CSV / Excel téléchargés) |
 | `db/schema/` | Schéma de la base |
 | `db/views/` | Vues SQL (sources de données de l'application) |
 | `db/seed/` | Données fictives et reproductibles de la base DEMO : script de seed, cotations figées |
@@ -97,7 +97,7 @@ La logique est **strictement séparée** de l'affichage :
 │   ├── db_engine.py           ← Engine SQLAlchemy
 │   └── utils.py               ← Utilitaires partagés
 ├── pipelines/
-│   ├── etl/                   ← update_price.py, update_pee.py
+│   ├── etl/                   ← update_quotes.py, import_bank_files.py
 │   ├── scraping/              ← (réservé)
 │   └── aggregation/           ← (réservé)
 ├── db/
@@ -118,7 +118,7 @@ La logique est **strictement séparée** de l'affichage :
 ├── api/                       ← (réservé : API de données, API de modèle)
 ├── data/                      ← raw/ et processed/ (contenu ignoré par git)
 ├── models/                    ← (réservé, contenu ignoré par git)
-├── logs/                      ← Journaux des scripts (contenu ignoré par git)
+├── logs/                      ← Journaux des scripts, un sous-dossier par environnement (ignoré par git)
 ├── tests/                     ← tests unitaires (pytest)
 ├── docker/                    ← (réservé)
 ├── .github/workflows/         ← (réservé : CI)
@@ -170,7 +170,8 @@ Le fichier `.env` n'est jamais versionné. Copier `.env.example` en `.env`, puis
 | `ENVIRONMENT` | Environnement actif (`DEMO` ou `PROD`) |
 | `DB_PARAMS` | Dictionnaire `host`, `db_name`, `username`, `password`, `port` (entier) |
 | `PROJECT_ROOT` | Racine du projet, détectée en remontant jusqu'au dossier contenant `requirements.txt` |
-| `DATA_RAW_DIR`, `LOGS_DIR` | Dossiers du dépôt, dérivés de `PROJECT_ROOT` |
+| `DATA_RAW_DIR` | Dossier du dépôt, dérivé de `PROJECT_ROOT` |
+| `LOGS_DIR` | `logs/demo/` ou `logs/prod/`, selon l'environnement actif |
 | `DOWNLOADS_DIR` | Dossier des fichiers bancaires (`db/seed/bank/` en DEMO) |
 | `BANK_CONFIG_PATH` | Fichier `bank.yaml` de l'environnement actif |
 
@@ -183,7 +184,7 @@ Les réglages d'import des fonds sont lus dans `BANK_CONFIG_PATH`. En PROD, c'es
 Le fichier contient deux blocs :
 
 - `formats` : réglages pandas de lecture, un par mise en page de fichier téléchargé (séparateur, lignes à ignorer, format de date...) ;
-- `products` : un actif par `asset_id`, avec `name`, `keyword` (texte présent dans le nom du fichier), `type` (`csv` ou `xls`) et `format` (nom d'une entrée de `formats`).
+- `assets` : une entrée par actif, indexée par son `asset_name` en base, avec `keyword` (texte présent dans le nom du fichier) et `format` (nom d'une entrée de `formats`). L'extension du fichier trouvé détermine la lecture : `.csv` en CSV, sinon Excel.
 
 `settings/config.yaml` contient les réglages non secrets (taux fiscaux). La fonction `load_yaml(filepath, required=False)` de `core/utils.py` lit ces fichiers. Avec `required=True`, un fichier absent ou vide arrête le script avec un message explicite.
 
@@ -194,18 +195,20 @@ Le fichier contient deux blocs :
 Les scripts de `pipelines/etl/` **écrivent dans la base ciblée par `ENVIRONMENT`**. Ils se lancent en module, depuis la racine du projet :
 
 ```
-python -m pipelines.etl.update_price
-python -m pipelines.etl.update_pee
+python -m pipelines.etl.update_quotes
+python -m pipelines.etl.import_bank_files
 ```
 
 Le lancement en module place la racine du projet dans les imports : c'est ce qui permet à un script de faire `from core import config`.
 
 | Script | Rôle |
 | :--- | :--- |
-| `update_price.py` | Récupère les cours des actifs ayant un ticker (yfinance), à partir de la dernière date en base. Journal : `logs/update_price.log`. |
-| `update_pee.py` | Cherche dans `DOWNLOADS_DIR` les fichiers dont le nom contient le `keyword` de chaque produit de `bank.yaml` (`BANK_CONFIG_PATH`), ne conserve que les dates absentes de la base, puis les insère. |
+| `update_quotes.py` | Récupère les cours des actifs ayant un ticker (yfinance), à partir de la dernière date connue de chacun, et n'insère que les dates plus récentes. Journal : `logs/<env>/update_quotes.log`. |
+| `import_bank_files.py` | Cherche dans `DOWNLOADS_DIR` les fichiers dont le nom contient le `keyword` de chaque actif de `bank.yaml` (`BANK_CONFIG_PATH`), ne conserve que les dates absentes de la base, puis les insère. Journal : `logs/<env>/import_bank_files.log`. |
 
-La page de saisie lance `update_pee.py` en sous-processus (`sys.executable -m pipelines.etl.update_pee`, depuis `PROJECT_ROOT`), donc sur la même base que celle affichée à l'écran.
+La page de saisie lance `import_bank_files.py` en sous-processus (`sys.executable -m pipelines.etl.import_bank_files`, depuis `PROJECT_ROOT`), donc sur la même base que celle affichée à l'écran. Le code de sortie signale un échec.
+
+Les deux scripts ont la même structure : des fonctions, un point d'entrée `main()` qui renvoie le code de sortie (0, ou 1 en cas d'erreur) et un logger par module. `setup_logging` (`core/utils.py`) écrit le journal complet dans `logs/<env>/` (`demo` ou `prod`) et le message seul à l'écran ; un appel marqué `extra={"file_only": True}` reste dans le fichier.
 
 ---
 

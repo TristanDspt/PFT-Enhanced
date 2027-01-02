@@ -58,7 +58,7 @@ Spécifications fonctionnelles de l'application sous forme de user stories. Chaq
 1. *Étant donné* des fichiers PEE téléchargés, *quand* je clique « MAJ PEE », *alors* seules les dates absentes de la base sont insérées.
 2. *Étant donné* aucun fichier ou une erreur du script, *alors* un message explicite s'affiche et rien n'est écrit.
 
-**Critères** : aucun doublon si la mise à jour est relancée ; script de cours journalisé dans `logs/update_price.log`. Accessibilité : A4, A6, A9.
+**Critères** : aucun doublon si la mise à jour est relancée ; script de cours journalisé dans `logs/<env>/update_quotes.log`. Accessibilité : A4, A6, A9.
 
 ## US5 : Lire la synthèse des news et des tendances *(phase 3)*
 
