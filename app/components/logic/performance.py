@@ -171,7 +171,7 @@ def get_period_invested(
         period_df (DataFrame): history_df filtré sur la période
         period (str): valeur du slider
         start_date (pd.Timestamp): date de début calculée par get_start_date()
-        holding_ids (list): liste des holding_id à inclure — ex: [1, 7] pour PEA (ETF + cash)
+        holding_ids (list): liste des holding_id à inclure — ex : l'ETF et la ligne cash d'un PEA
 
     Returns:
         float: somme du capital injecté sur les lignes listées sur la période
@@ -268,7 +268,7 @@ def get_holding_tri(
     Args:
         df (DataFrame): view_portfolio_overview (snapshot instantané)
         flows_df (DataFrame): flux de view_tri_flows (non filtré)
-        holding_ids (list): holding_id à inclure — ex: [4, 5, 6] pour le PEE CiC
+        holding_ids (list): holding_id à inclure — ex : les fonds d'un PEE
         today (pd.Timestamp): date du flux final (défaut : aujourd'hui)
 
     Returns:

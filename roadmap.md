@@ -137,12 +137,13 @@
 ---
 
 ### 🧠 3. Service LLM (mi-mars–avril 2027) — E2
-- [ ] Expression de besoin reformulée : résumé des news + tendances, contraintes (budget 0 €) — C7
-- [ ] Veille ciblée sur les services LLM (format de `veille.md`) : sources, fiabilité, ce qui en ressort — C6
-- [ ] Tableau de bench : services en lignes, critères en colonnes (adéquation au besoin, éco-responsabilité, contraintes et prérequis, coût), services écartés + raisons, conclusion — C7
-- [ ] Paramétrage du service retenu : accès, clés, SDK, monitoring fournisseur — C8
-- [ ] Doc du service (accès, install, test, dépendances, données impliquées) — C8
-- [ ] Endpoint FastAPI de synthèse + page Streamlit "News & tendances" — C10
+- [ ] Expression de besoin reformulée : résumé des news + tendances, contraintes (budget 0 €) — C7 · #45
+- [ ] Veille ciblée sur les services LLM (format de `veille.md`) : sources, fiabilité, ce qui en ressort — C6 · #46
+- [ ] Tableau de bench : services en lignes, critères en colonnes (adéquation au besoin, éco-responsabilité, contraintes et prérequis, coût), services écartés + raisons, conclusion — C7 · #47
+- [ ] Paramétrage du service retenu : accès, clés, SDK, monitoring fournisseur — C8 · #48
+- [ ] Doc du service (accès, install, test, dépendances, données impliquées) — C8 · #49
+- [ ] Génération et stockage des synthèses (calculées à la collecte) — C10 · #50
+- [ ] Endpoint FastAPI de synthèse + page Streamlit "News & tendances" — C10 · #51, #52
 
 🛑 **Fin avril** : bilan de phase.
 
