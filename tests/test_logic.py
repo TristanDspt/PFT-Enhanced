@@ -321,3 +321,29 @@ def test_holding_period_perf_uses_capital_with_transfers():
     assert result[4] == pytest.approx({"euro": 100.0, "pct": 10.0})
     assert result[5] == pytest.approx({"euro": -20.0, "pct": -4.0})
     assert result[6] == {"euro": 0, "pct": 0}
+
+
+# ── get_monthly_contributions ───────────────────────────────────────────────────────────────────
+
+def test_monthly_contributions_sums_by_month_and_filters():
+    """
+    Un total par mois, trié, limité aux ids demandés ; la colonne choisie sort en net_contribution.
+    """
+    contributions_df = pd.DataFrame({
+        "month_end":                       ["2026-02-28", "2026-01-31", "2026-01-31", "2026-01-31"],
+        "holding_id":                      [1, 1, 2, 3],
+        "portfolio_id":                    [1, 1, 1, 2],
+        "net_contribution":                [10.0, 100.0, 50.0, 999.0],
+        "net_contribution_with_transfers": [10.0, 120.0, 50.0, 999.0],
+    })
+
+    result = logic.get_monthly_contributions(contributions_df, [1])
+    assert result["month_end"].tolist() == ["2026-01-31", "2026-02-28"]
+    assert result["net_contribution"].tolist() == [150.0, 10.0]
+
+    assert logic.get_monthly_contributions(contributions_df)["net_contribution"].tolist() == [1149.0, 10.0]
+
+    result = logic.get_monthly_contributions(
+        contributions_df, [1], id_col="holding_id", value_col="net_contribution_with_transfers"
+    )
+    assert result["net_contribution"].tolist() == [120.0, 10.0]

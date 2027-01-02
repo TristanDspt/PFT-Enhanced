@@ -17,6 +17,7 @@ Règles d'architecture :
 
 from .journal import (
     get_chart_data,
+    get_monthly_contributions,
     get_monthly_table,
     get_months_count,
     get_period_df,
@@ -54,6 +55,7 @@ __all__ = [
     "get_market_perf",
     "get_monthly_table",
     "get_months_count",
+    "get_monthly_contributions",
     "get_net_capital",
     "get_period_df",
     "get_period_invested",

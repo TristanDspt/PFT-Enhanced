@@ -201,8 +201,7 @@ match selected_wrapper:
         # GRAPHIQUES — (réactif au slider)
 
         # Apports mensuels des portefeuilles ETF, un total par mois
-        etf_contributions = contributions_df.query("portfolio_id in @etf_ids")
-        etf_contributions = etf_contributions.groupby('month_end', as_index=False)['net_contribution'].sum()
+        etf_contributions = logic.get_monthly_contributions(contributions_df, etf_ids)
 
         table_group_map                          = portfolio_name_map
         table_df, table_buffer_df                = logic.get_monthly_table(history_df, etf_contributions, period, table_group_map, group_col="portfolio_id")
@@ -296,8 +295,7 @@ match selected_wrapper:
             st.metric(label="Bas", value=f"{low:,.2f} €".replace(",", " "), help="Cours le plus bas sur la periode")
 
         # GRAPHIQUES — (réactif au slider)
-        ptf_contributions = contributions_df.query("portfolio_id == @selected_id")
-        ptf_contributions = ptf_contributions.groupby('month_end', as_index=False)['net_contribution'].sum()
+        ptf_contributions = logic.get_monthly_contributions(contributions_df, [selected_id])
 
         table_df, table_buffer_df                = logic.get_monthly_table(history_df, ptf_contributions, period, portfolio_name_map, group_col="portfolio_id")
         contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, ptf_contributions, period)
@@ -429,8 +427,7 @@ match selected_wrapper:
                 st.metric(label="Bas", value=f"{quote_df.iloc[0]['min']:,.2f} €".replace(",", " "), help="Cours le plus bas sur la periode")
 
         # GRAPHIQUES — (réactif au slider)
-        ptf_contributions = contributions_df.query("portfolio_id == @selected_id")
-        ptf_contributions = ptf_contributions.groupby('month_end', as_index=False)['net_contribution'].sum()
+        ptf_contributions = logic.get_monthly_contributions(contributions_df, [selected_id])
 
         table_df, table_buffer_df                = logic.get_monthly_table(history_df, ptf_contributions, period, portfolio_name_map, group_col="portfolio_id")
         contributions_chart_df, capital_chart_df = logic.get_chart_data(table_buffer_df, ptf_contributions, period)
@@ -443,9 +440,9 @@ match selected_wrapper:
                 # Un onglet par fonds
                 for tab, holding_id, name in zip(st.tabs(funds_df['asset_name'].tolist()), fund_ids, funds_df['asset_name']):
                     # Au niveau d'un fonds, un transfert reçu compte comme un apport
-                    fund_contributions = contributions_df.query("holding_id == @holding_id")
-                    fund_contributions = fund_contributions[['month_end', 'net_contribution_with_transfers']]
-                    fund_contributions = fund_contributions.rename(columns={'net_contribution_with_transfers': 'net_contribution'})
+                    fund_contributions = logic.get_monthly_contributions(
+                        contributions_df, [holding_id], id_col="holding_id", value_col="net_contribution_with_transfers"
+                    )
 
                     _, fund_buffer_df = logic.get_monthly_table(history_df, fund_contributions, period, {holding_id: name}, group_col="holding_id")
                     fund_chart_df     = fund_buffer_df[[name, 'Evo Patrimoine', 'Perf Marchés']].rename(columns={name: 'Total'})

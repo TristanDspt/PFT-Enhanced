@@ -278,6 +278,7 @@ Les trois modules sont indépendants les uns des autres.
 | `get_months_count(period)` | `str` | `int` |
 | `get_start_date(period)` | `str` | `pd.Timestamp` (normalisé à minuit) |
 | `get_period_df(history_df, start_date)` | history_df, date | `DataFrame` |
+| `get_monthly_contributions(contributions_df, ids=None, id_col="portfolio_id", value_col="net_contribution")` | contributions_df, list, str, str | `DataFrame` (`month_end`, `net_contribution`) |
 | `get_monthly_table(history_df, contributions_df, period, group_map, group_col="portfolio_id")` | history_df, contributions_df, str, dict, str | `tuple (table_df, table_buffer_df)` |
 | `get_chart_data(table_buffer_df, contributions_df, period)` | table_buffer_df, contributions_df, str | `tuple (contributions_chart_df, capital_chart_df)` |
 
@@ -387,7 +388,7 @@ Tests unitaires avec **pytest**, sur la logique de calcul et sur les contrôles 
 
 | Fichier | Rôle |
 | :--- | :--- |
-| `tests/telogic.py` | Fonctions de `logic/` : capital net, TRI (portefeuille et ligne de détention), performance des marchés, patrimoine total, poids par enveloppe, dates de période, tableau mensuel, performance par ligne sur une période |
+| `tests/test_logic.py` | Fonctions de `logic/` : capital net, TRI (portefeuille et ligne de détention), performance des marchés, patrimoine total, poids par enveloppe, dates de période, tableau mensuel, apports mensuels, performance par ligne sur une période |
 | `tests/test_constants.py` | Synchronisation entre `MovementType` (`core/constants.py`) et la contrainte `ck_movement_type` du schéma SQL |
 | `tests/test_seed_checks.py` | Contrôles du seed (`db/seed/checks.py`) : mouvements cohérents sans erreur, miroir manquant détecté, solde négatif détecté |
 | `tests/conftest.py` | Fixtures partagées entre fichiers (`flows_df`) |

@@ -92,6 +92,33 @@ def get_period_df(history_df: pd.DataFrame, start_date: pd.Timestamp) -> pd.Data
     return period_df
 
 
+def get_monthly_contributions(
+    contributions_df: pd.DataFrame,
+    ids: list[int] | None = None,
+    id_col: str = "portfolio_id",
+    value_col: str = "net_contribution",
+) -> pd.DataFrame:
+    """
+    Calcule le total des apports par mois.
+
+    Args:
+        contributions_df (DataFrame): view_monthly_contributions
+        ids (list): identifiants à garder, None pour tout garder
+        id_col (str): colonne à laquelle correspondent les ids
+        value_col (str): colonne des apports à sommer (avec ou sans transferts)
+
+    Returns:
+        DataFrame: colonnes 'month_end' et 'net_contribution', triées par mois
+    """
+    if ids is not None:
+        contributions_df = contributions_df[contributions_df[id_col].isin(ids)]
+
+    monthly_df = contributions_df.groupby('month_end', as_index=False)[value_col].sum()
+
+    # get_monthly_table et get_chart_data attendent toujours ce nom de colonne
+    return monthly_df.rename(columns={value_col: 'net_contribution'})
+
+
 def get_monthly_table(
     history_df: pd.DataFrame,
     contributions_df: pd.DataFrame,

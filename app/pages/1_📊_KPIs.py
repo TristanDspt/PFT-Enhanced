@@ -72,7 +72,7 @@ df                   = db.get_view("view_portfolio_overview", engine)       # sn
 history_df           = db.get_view("view_holding_history", engine)          # historique quotidien par holding_id (avec portfolio_id en colonne)
 contributions_df     = db.get_view("view_monthly_contributions", engine)    # flux cash mensuels
 # Un total par mois : la vue donne une ligne par détention
-contributions_df     = contributions_df.groupby('month_end', as_index=False)['net_contribution'].sum()
+contributions_df     = logic.get_monthly_contributions(contributions_df)
 flows_df             = db.get_view("view_tri_flows", engine)                # mouvements d'argent (apports, abondements) pour les TRI
 
 
