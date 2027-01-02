@@ -6,12 +6,13 @@ line-length = 120
 
 [tool.ruff.lint]
 select = [
-    "E",    # style PEP8 (erreurs)
-    "F",    # erreurs logiques (imports inutilisés, noms non définis...)
-    "I",    # tri des imports
-    "UP",   # syntaxe Python moderne
-    "C4",   # comprehensions inutiles
-    "BLE",  # `except Exception` trop large
+    "E",       # style PEP8 (erreurs)
+    "F",       # erreurs logiques (imports inutilisés, noms non définis...)
+    "I",       # tri des imports
+    "UP",      # syntaxe Python moderne
+    "C4",      # comprehensions inutiles
+    "BLE",     # `except Exception` trop large
+    "LOG015",  # pas d'appel sur le logger racine (logging.info...)
 ]
 ignore = [
     "E501",  # lignes longues tolérées (SQL, st.metric)

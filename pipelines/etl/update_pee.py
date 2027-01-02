@@ -1,66 +1,136 @@
 # pipelines/etl/update_pee.py
 
-import os
+import logging
+import sys
+from pathlib import Path
 
 import pandas as pd
+from sqlalchemy import Engine
 
 from core import config
 from core.db_engine import create_db_engine
-from core.utils import load_yaml
+from core.utils import load_yaml, setup_logging
 
-# --------------------------------------------------------------------------------
-
-engine = create_db_engine()
-
-banks = load_yaml(config.BANK_CONFIG_PATH, required=True)
-formats = banks["formats"]
-products = banks["products"]
-
-folder = config.DOWNLOADS_DIR
-all_files = os.listdir(folder)  # Crée une liste de textes avec les noms des fichiers
+logger = logging.getLogger(__name__)
 
 
-for asset_id, product in products.items():
-    file_path = None
-    read_params = formats[product["format"]]  # Réglages pandas du format de fichier de ce produit
+# ── Lecture des fichiers ──────────────────────────────────────────────────────
 
-    # --- RECHERCHE ---
-    for file_name in all_files:
-        if product["keyword"] in file_name:
-            file_path = os.path.join(folder, file_name)
-            break
+def find_file(folder: Path, keyword: str) -> Path | None:
+    """
+    Cherche le premier fichier dont le nom contient le mot-clé.
 
-    # --- LECTURE ---
-    if file_path:
-        if product["type"] == "csv":
-            df = pd.read_csv(file_path, **read_params)
-        else:
-            df = pd.read_excel(file_path, **read_params)
+    Args:
+        folder (Path): Dossier à parcourir.
+        keyword (str): Texte recherché dans le nom du fichier.
 
-        df["asset_id"] = asset_id  # On ajoute l'ID pour que la base sache de quel livret on parle
-    else:
-        print(f"Fichier {product['name']} non trouvé dans le dossier.")
-        continue  # On passe au produit suivant si pas de fichier
+    Returns:
+        Path | None: Chemin du fichier, ou None si rien ne correspond.
+    """
+    return next((path for path in folder.iterdir() if keyword in path.name), None)
 
-    # --- COMPARAISON ET ENVOI ---
-    # 1. On récupère la date max en SQL pour cet asset_id spécifique
-    file_date = df["quote_date"].max()
+
+def read_bank_file(file_path: Path, file_type: str, read_params: dict) -> pd.DataFrame:
+    """
+    Lit un fichier bancaire CSV ou Excel.
+
+    Args:
+        file_path (Path): Fichier à lire.
+        file_type (str): "csv" ou autre (Excel).
+        read_params (dict): Réglages pandas du format.
+
+    Returns:
+        pd.DataFrame: Colonnes quote_date et price.
+    """
+    if file_type == "csv":
+        return pd.read_csv(file_path, **read_params)
+    return pd.read_excel(file_path, **read_params)
+
+
+# ── Écriture en base ──────────────────────────────────────────────────────────
+
+def insert_new_quotes(engine: Engine, asset_id: int, quotes_df: pd.DataFrame) -> int:
+    """
+    Insère les cours plus récents que le dernier cours connu de l'actif.
+
+    Args:
+        engine (Engine): Connexion à la base.
+        asset_id (int): Identifiant de l'actif.
+        quotes_df (pd.DataFrame): Cours lus dans le fichier.
+
+    Returns:
+        int: Nombre de lignes insérées.
+    """
     query = f"SELECT MAX(quote_date) FROM quote WHERE asset_id = {asset_id}"
-    
-    with engine.connect() as conn:
-        res = pd.read_sql(query, conn).iloc[0, 0] # On stocke le résultat brut (Pandas n'aime pas le type datetime de SQL)
-        db_date = pd.to_datetime(res) if res is not None else None # On convertit pour que Pandas soit content
+    last_date = pd.read_sql(query, engine).iloc[0, 0]
+    if last_date is not None:
+        quotes_df = quotes_df[quotes_df["quote_date"] > pd.to_datetime(last_date)]
 
-        # 2. On traite le fichier uniquement si on trouve des dates plus récentes
-        if db_date is None or file_date > db_date:
-            if db_date is None:
-                new_df = df
+    if not quotes_df.empty:
+        quotes_df.assign(asset_id=asset_id).to_sql("quote", engine, if_exists="append", index=False)
+    return len(quotes_df)
+
+
+# ── Orchestration ─────────────────────────────────────────────────────────────
+
+def import_files(engine: Engine) -> int:
+    """
+    Importe le fichier de chaque produit décrit dans bank.yaml.
+
+    Args:
+        engine (Engine): Connexion à la base.
+
+    Returns:
+        int: Nombre de produits en erreur.
+    """
+    banks = load_yaml(config.BANK_CONFIG_PATH, required=True)
+    error_count = 0
+
+    for asset_id, product in banks["products"].items():
+        name = product["name"]
+        try:
+            file_path = find_file(config.DOWNLOADS_DIR, product["keyword"])
+            if file_path is None:
+                logger.warning("Fichier %s non trouvé dans le dossier.", name)
+                continue
+
+            read_params = banks["formats"][product["format"]]
+            quotes_df = read_bank_file(file_path, product["type"], read_params)
+            added_count = insert_new_quotes(engine, asset_id, quotes_df)
+            if added_count:
+                logger.info("%d lignes ajoutées pour %s", added_count, name)
             else:
-                new_df = df[df["quote_date"] > db_date]
+                logger.info("%s déjà à jour.", name)
+        except Exception:
+            logger.exception("Erreur sur %s", name)
+            error_count += 1
+    return error_count
 
-            # On n'envoie que si le filtre n'est pas vide
-            if not new_df.empty:
-                new_df.to_sql("quote", engine, if_exists="append", index=False)
-                print(f"Mis à jour : {len(new_df)} lignes ajoutées pour {product['name']}")
-        else:
-            print(f"{product['name']} est déjà à jour.")
+
+def main() -> int:
+    """
+    Point d'entrée du script.
+
+    Returns:
+        int: Code de sortie (0 si tout va bien, 1 sinon).
+    """
+    setup_logging(config.LOGS_DIR / "update_pee.log")
+    logger.info("-" * 50, extra={"file_only": True})
+    logger.info("Démarrage de l'import des fichiers bancaires.", extra={"file_only": True})
+    engine = None
+    try:
+        engine = create_db_engine()
+        error_count = import_files(engine)
+    except Exception:
+        logger.exception("Arrêt du script sur une erreur")
+        return 1
+    finally:
+        if engine is not None:
+            engine.dispose()
+
+    logger.info("Terminé, %d produit(s) en erreur.", error_count, extra={"file_only": True})
+    return 1 if error_count else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

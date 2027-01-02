@@ -1,5 +1,7 @@
 # core/utils.py
 
+import logging
+import sys
 from pathlib import Path
 
 import yaml
@@ -37,3 +39,26 @@ def load_yaml(filepath: Path, required: bool = False) -> dict:
                 raise ValueError(f"Fichier YAML vide : {filepath}")
             return {}
         return data
+
+
+def setup_logging(log_file: Path) -> None:
+    """
+    Configure le journal d'un script : fichier de log et sortie standard.
+
+    Args:
+        log_file (Path): Chemin du fichier de log.
+
+    Returns:
+        None: La configuration s'applique au logger racine.
+    """
+    log_file.parent.mkdir(exist_ok=True)
+    # Écran : le message seul, sans les lignes réservées au fichier
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setFormatter(logging.Formatter("%(message)s"))
+    console_handler.addFilter(lambda record: not getattr(record, "file_only", False))
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(levelname)s - %(message)s",
+        handlers=[logging.FileHandler(log_file, encoding="utf-8"), console_handler],
+    )

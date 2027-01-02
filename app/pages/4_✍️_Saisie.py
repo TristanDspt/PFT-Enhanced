@@ -100,15 +100,19 @@ with st.sidebar:
             cwd=config.PROJECT_ROOT,
         )
         st.cache_data.clear()
-        if result.stderr:
-            st.error("⚠️ Erreur !")
-            st.text(result.stderr)
+        summary = "  \n".join(result.stdout.splitlines())  # retour à la ligne en markdown
+        if result.returncode != 0:
+            st.error("⚠️ Erreur pendant l'import")
+            st.text(result.stdout + result.stderr)
         elif "non trouvé" in result.stdout:
-            st.warning("⚠️ Fichiers absents...")
-            st.text(result.stdout)
+            st.warning("⚠️ Fichiers absents")
+            st.caption(summary)
+        elif "lignes ajoutées" in result.stdout:
+            st.success("🚀 Données importées")
+            st.caption(summary)
         else:
-            st.success("🚀 Données envoyées !")
-            st.text(result.stdout)
+            st.info("Rien de nouveau à importer")
+            st.caption(summary)
         time.sleep(8)
         st.rerun()
     st.caption("⚠️ Télécharger CSV avant MAJ")
