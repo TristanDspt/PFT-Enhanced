@@ -15,15 +15,11 @@ formats:
         date_format: "%d/%m/%Y"
         decimal: ","
 
-# Clé = asset_id du seed
-products:
-    3:
-        name: Fonds PEE Actions
+# Clé = asset_name en base (doit correspondre exactement)
+assets:
+    Fonds PEE Actions:
         keyword: EXPORT_DEMO_ACTIONS
-        type: csv
         format: format_csv
-    4:
-        name: Fonds PEE Obligations
+    Fonds PEE Obligations:
         keyword: EXPORT_DEMO_OBLIG
-        type: xls
         format: format_xls

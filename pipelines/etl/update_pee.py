@@ -30,24 +30,38 @@ def find_file(folder: Path, keyword: str) -> Path | None:
     return next((path for path in folder.iterdir() if keyword in path.name), None)
 
 
-def read_bank_file(file_path: Path, file_type: str, read_params: dict) -> pd.DataFrame:
+def read_bank_file(file_path: Path, read_params: dict) -> pd.DataFrame:
     """
-    Lit un fichier bancaire CSV ou Excel.
+    Lit un fichier bancaire CSV ou Excel, selon son extension.
 
     Args:
         file_path (Path): Fichier à lire.
-        file_type (str): "csv" ou autre (Excel).
         read_params (dict): Réglages pandas du format.
 
     Returns:
         pd.DataFrame: Colonnes quote_date et price.
     """
-    if file_type == "csv":
+    if file_path.suffix.lower() == ".csv":
         return pd.read_csv(file_path, **read_params)
     return pd.read_excel(file_path, **read_params)
 
 
 # ── Écriture en base ──────────────────────────────────────────────────────────
+
+def get_asset_ids(engine: Engine) -> dict[str, int]:
+    """
+    Associe chaque nom d'actif à son identifiant.
+
+    Args:
+        engine (Engine): Connexion à la base.
+
+    Returns:
+        dict[str, int]: {asset_name: asset_id}.
+    """
+    assets_df = pd.read_sql("SELECT asset_id, asset_name FROM asset", engine)
+    # tolist() donne des int Python : psycopg2 ne sait pas passer un int numpy
+    return dict(zip(assets_df["asset_name"], assets_df["asset_id"].tolist()))
+
 
 def insert_new_quotes(engine: Engine, asset_id: int, quotes_df: pd.DataFrame) -> int:
     """
@@ -75,27 +89,33 @@ def insert_new_quotes(engine: Engine, asset_id: int, quotes_df: pd.DataFrame) ->
 
 def import_files(engine: Engine) -> int:
     """
-    Importe le fichier de chaque produit décrit dans bank.yaml.
+    Importe le fichier de chaque actif décrit dans bank.yaml.
 
     Args:
         engine (Engine): Connexion à la base.
 
     Returns:
-        int: Nombre de produits en erreur.
+        int: Nombre d'actifs en erreur.
     """
     banks = load_yaml(config.BANK_CONFIG_PATH, required=True)
+    asset_ids = get_asset_ids(engine)
     error_count = 0
 
-    for asset_id, product in banks["products"].items():
-        name = product["name"]
+    for name, asset in banks["assets"].items():
+        asset_id = asset_ids.get(name)
+        if asset_id is None:
+            logger.error("Actif %s introuvable en base.", name)
+            error_count += 1
+            continue
+
         try:
-            file_path = find_file(config.DOWNLOADS_DIR, product["keyword"])
+            file_path = find_file(config.DOWNLOADS_DIR, asset["keyword"])
             if file_path is None:
                 logger.warning("Fichier %s non trouvé dans le dossier.", name)
                 continue
 
-            read_params = banks["formats"][product["format"]]
-            quotes_df = read_bank_file(file_path, product["type"], read_params)
+            read_params = banks["formats"][asset["format"]]
+            quotes_df = read_bank_file(file_path, read_params)
             added_count = insert_new_quotes(engine, asset_id, quotes_df)
             if added_count:
                 logger.info("%d lignes ajoutées pour %s", added_count, name)
@@ -128,7 +148,7 @@ def main() -> int:
         if engine is not None:
             engine.dispose()
 
-    logger.info("Terminé, %d produit(s) en erreur.", error_count, extra={"file_only": True})
+    logger.info("Terminé, %d actif(s) en erreur.", error_count, extra={"file_only": True})
     return 1 if error_count else 0
 
 
