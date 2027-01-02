@@ -1,3 +1,10 @@
+# app/main.py
+
+"""
+Point d'entrée pour l'application streamlit
+python -m streamlit run app/main.py
+"""
+
 import streamlit as st
 
 from core import config
