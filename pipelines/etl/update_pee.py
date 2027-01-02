@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from core import config
 from core.db_engine import create_db_engine
@@ -61,8 +61,8 @@ def insert_new_quotes(engine: Engine, asset_id: int, quotes_df: pd.DataFrame) ->
     Returns:
         int: Nombre de lignes insérées.
     """
-    query = f"SELECT MAX(quote_date) FROM quote WHERE asset_id = {asset_id}"
-    last_date = pd.read_sql(query, engine).iloc[0, 0]
+    query = text("SELECT MAX(quote_date) FROM quote WHERE asset_id = :asset_id")
+    last_date = pd.read_sql(query, engine, params={"asset_id": asset_id}).iloc[0, 0]
     if last_date is not None:
         quotes_df = quotes_df[quotes_df["quote_date"] > pd.to_datetime(last_date)]
 
